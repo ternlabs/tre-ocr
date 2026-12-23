@@ -2,10 +2,11 @@
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from fs_rows import (older_numbering, owners, rows_of, spaced_amounts, split_amounts, split_codes,
-                     statements_of, title_of)  # noqa: E402
+from fs_rows import (sums_fail, older_numbering, owners, printed_twice, rows_of, spaced_amounts, split_amounts,
+                     split_codes, statements_of, title_of)  # noqa: E402
 
 H = 50                       # a line's height at 300 dpi
 COLS = [1700.0, 2100.0]      # the value columns' right edges
@@ -272,7 +273,8 @@ class LastTotalsOverleaf(unittest.TestCase):
     def test_two_stray_numbers_do(self):
         self.assertEqual(self.found(["50", "28", "60", "29"]), [("B03", [1])])
 
-    def test_too_few_figures_a_column_take_the_columns_before(self):
+    @mock.patch("fs_rows.sums_fail")            # its figures are the same on every line
+    def test_too_few_figures_a_column_take_the_columns_before(self, _):
         # two amounts a column and a line of small figures: under MIN_COL of its own
         overleaf = [x for i, c in enumerate(["50", "60"]) for x in [code(c, 800 + 80 * i), label("Lợi nhuận", 800 + 80 * i)]
                     + figs(800 + 80 * i)] + [code("70", 960), label("Lãi cơ bản trên cổ phiếu", 960),
@@ -292,7 +294,8 @@ class LastTotalsOverleaf(unittest.TestCase):
         s = statements_of(draft)[0]
         return [(r["code"], [v and v["value"] for v in r["values"]]) for r in s["rows"] if r["page"] == 2]
 
-    def test_a_page_scanned_a_few_pixels_shorter_goes_on(self):
+    @mock.patch("fs_rows.sums_fail")
+    def test_a_page_scanned_a_few_pixels_shorter_goes_on(self, _):
         # scans of one paper differ by a few pixels: the code column and columns carry over
         self.assertEqual(self.overleaf_sized([2479, 3502]),
                          [("50", [1234567, 7654321]), ("60", [1234567, 7654321]), ("70", [125, 98])])
@@ -455,6 +458,14 @@ class Titles(unittest.TestCase):
                  ln("kinh doanh riêng giữa niên độ", 850, 1650, 455)]
         self.assertEqual(title_of(lines, 3508)[0], "B02")
 
+    def test_a_centred_title_beats_a_running_header(self):
+        lines = [ln("BÁO CÁO TÌNH HÌNH TÀI CHÍNH", 1700, 2300, 150),     # top right, copied
+                 ln("BÁO CÁO LƯU CHUYỂN TIỀN TỆ", 900, 1580, 400)]
+        self.assertEqual(title_of(lines, 3508)[0], "B03")
+
+    def test_a_title_to_a_side_stands_alone(self):
+        self.assertEqual(title_of([ln("BÁO CÁO TÌNH HÌNH TÀI CHÍNH", 1700, 2300, 150)], 3508)[0], "B01")
+
     def test_two_lines_far_apart_are_not_joined(self):
         lines = [ln("Báo cáo kết quả hoạt động", 900, 1600, 300),
                  ln("kinh doanh riêng giữa niên độ", 850, 1650, 600)]
@@ -469,6 +480,62 @@ class Titles(unittest.TestCase):
                                        ln("1.234.567", 2700, 2950, 800 + 80 * i),
                                        ln("7.654.321", 3100, 3350, 800 + 80 * i))]}]}
         self.assertEqual([s["statement"] for s in statements_of(draft)], ["B02"])
+
+    def test_a_landscape_title_under_a_tall_header(self):
+        # a fifth of a landscape page's height (496 px) ends above it; a fifth of its width does not
+        lines = [ln("CÔNG TY CỔ PHẦN ABC", 300, 1400, 120), ln("Mẫu số B 03a - DN", 2600, 3200, 300),
+                 ln("BÁO CÁO LƯU CHUYỂN TIỀN TỆ", 1450, 2330, 560)]
+        self.assertEqual(title_of(lines, 2480, 3508)[0], "B03")
+
+    def test_a_title_under_a_tall_header_above_the_table(self):
+        # the band ends at 702 px; the title is under it, the table's codes under the title
+        lines = [ln("CÔNG TY CỔ PHẦN ABC", 300, 1400, 380), ln("Mẫu số B 01a - DN", 1700, 2200, 390),
+                 ln("BẢNG CÂN ĐỐI KẾ TOÁN GIỮA NIÊN ĐỘ", 700, 1800, 730),
+                 code("100", 1300), code("110", 1350)]
+        self.assertEqual(title_of(lines, 3508)[0], "B01")
+
+    def test_a_title_under_the_table_start_is_not_one(self):
+        lines = [code("01", 500), code("02", 560), ln("BÁO CÁO LƯU CHUYỂN TIỀN TỆ", 800, 1700, 900),
+                 code("20", 1300)]
+        self.assertIsNone(title_of(lines, 3508))
+
+    def test_cash_flow_title_without_its_last_word(self):
+        for y in (300, 760):
+            lines = [ln("BÁO CÁO LƯU CHUYỂN TIỀN GIỮA NIÊN ĐỘ", 700, 1800, y),
+                     code("01", 1100), code("02", 1160)]
+            self.assertEqual(title_of(lines, 3508)[0], "B03", y)
+
+    def test_a_section_heading_over_the_table_is_no_title(self):
+        lines = [ln("LƯU CHUYỂN TIỀN TỪ HOẠT ĐỘNG KINH DOANH", 300, 1500, 760),
+                 code("01", 830), code("02", 890)]
+        self.assertIsNone(title_of(lines, 3508))
+
+    def test_a_note_that_names_a_statement_is_no_title(self):
+        t = "THÔNG TIN BỔ SUNG CHO CÁC KHOẢN MỤC TRÌNH BÀY TRONG BÁO CÁO LƯU CHUYỂN TIỀN TỆ"
+        for y in (300, 1800):
+            lines = [ln(t, 300, 2200, y), code("06", 2000), code("07", 2060)]
+            self.assertIsNone(title_of(lines, 3508), y)
+
+    def test_a_sentence_in_a_note_under_the_band_is_no_title(self):
+        t = "Báo cáo kết quả kinh doanh bộ phận theo lĩnh vực kinh doanh trong kỳ như sau:"
+        lines = [ln(t, 300, 2200, 1500), ln("Chỉ tiêu", 300, 600, 1650), code("01", 1700)]
+        self.assertIsNone(title_of(lines, 3508))
+
+    def test_the_second_line_of_a_note_heading_is_no_title(self):
+        lines = [ln("THÔNG TIN BỔ SUNG CHO CÁC KHOẢN MỤC TRÌNH BÀY TRONG BÁO CÁO", 400, 2200, 1200),
+                 ln("KẾT QUẢ HOẠT ĐỘNG KINH DOANH", 400, 1300, 1255),
+                 ln("Doanh thu bán hàng", 400, 1000, 1400), code("01", 1500), code("02", 1560)]
+        self.assertIsNone(title_of(lines, 3508))
+
+    def test_a_note_table_named_after_a_statement_is_no_title(self):
+        lines = [ln("BẢN THUYẾT MINH BÁO CÁO TÀI CHÍNH RIÊNG GIỮA NIÊN ĐỘ", 500, 2000, 300),
+                 ln("BÁO CÁO TÌNH HÌNH TÀI CHÍNH RIÊNG GIỮA NIÊN ĐỘ", 300, 1600, 1100),
+                 code("110", 1200), code("120", 1260)]
+        self.assertIsNone(title_of(lines, 3508))
+
+    def test_a_title_far_down_a_portrait_page_is_not_one(self):
+        lines = [ln("BÁO CÁO LƯU CHUYỂN TIỀN TỆ", 800, 1700, 760)]
+        self.assertIsNone(title_of(lines, 3508))
 
 
 def b02(*lines):
@@ -517,6 +584,37 @@ def topped(pg, text):
     return pg
 
 
+class PrintedTwice(unittest.TestCase):
+    """A code on two rows of a page, their sure values differing in a column: left unsure."""
+
+    def row(self, code, *values, page=1):
+        return {"code": code, "page": page,
+                "values": [v if v is None or isinstance(v, dict) else {"value": v, "sure": True}
+                           for v in values]}
+
+    def test_differing_values_are_left_unsure(self):
+        rows = [self.row("60", 0, 0, 0), self.row("60", -7, 0, 5)]
+        printed_twice(rows)
+        self.assertEqual([[v["value"] for v in r["values"]] for r in rows],
+                         [[None, 0, None], [None, 0, None]])
+        self.assertFalse(rows[1]["values"][0]["sure"])
+
+    def test_a_value_beside_an_empty_cell_is_kept(self):
+        rows = [self.row("60", None, {"value": None, "sure": False}), self.row("60", -7, 5)]
+        printed_twice(rows)
+        self.assertEqual([v["value"] for v in rows[1]["values"]], [-7, 5])
+
+    def test_on_two_pages_each_is_kept(self):
+        rows = [self.row("60", 0), self.row("60", -7, page=2)]
+        printed_twice(rows)
+        self.assertEqual([r["values"][0]["value"] for r in rows], [0, -7])
+
+    def test_other_codes_are_kept(self):
+        rows = [self.row("52", 0), self.row("60", -7)]
+        printed_twice(rows)
+        self.assertEqual([r["values"][0]["value"] for r in rows], [0, -7])
+
+
 class Untitled(unittest.TestCase):
     """A page whose title is not read: its form or its codes say which statement it starts."""
     def found(self, *pages):
@@ -555,3 +653,112 @@ class Untitled(unittest.TestCase):
         notes = topped(page(2, B02_CODES), "THUYẾT MINH BÁO CÁO TÀI CHÍNH")
         # no statement starts there (an untitled page of codes goes on as it always did)
         self.assertEqual([k for k, _ in self.found(self.b01(), notes, page(3, B03_CODES))], ["B01"])
+
+
+class HeadingAgainstCodes(unittest.TestCase):
+    """A page whose heading and codes disagree is left out, and warned of."""
+    def found(self, *pages):
+        warned = []
+        got = [(s["statement"], s["pages"]) for s in statements_of({"pages": list(pages)},
+                                                                   warnings=warned)]
+        return got, [(w["page"], w["title"], w["codes"]) for w in warned]
+
+    def b01(self):
+        return page(1, ["100", "110", "111", "120", "130", "131"], B01_TITLE)
+
+    def test_income_statement_codes_under_a_balance_sheet_title(self):
+        got, warned = self.found(self.b01(), page(2, B02_CODES, B01_TITLE))
+        self.assertEqual(got, [("B01", [1])])
+        self.assertEqual(warned, [(2, "B01", "B02/B03")])
+
+    def test_balance_sheet_codes_under_an_income_statement_title(self):
+        got, warned = self.found(page(1, ["100", "110", "111", "120", "130"], B02_TITLE))
+        self.assertEqual((got, warned), ([], [(1, "B02", "B01")]))
+
+    def test_income_statement_codes_under_the_notes_heading(self):
+        notes = topped(page(2, B02_CODES), "THUYẾT MINH BÁO CÁO TÀI CHÍNH")
+        got, warned = self.found(self.b01(), notes)
+        self.assertEqual(got, [("B01", [1])])
+        self.assertEqual(warned, [(2, "notes", "B02/B03")])
+
+    def test_a_form_line_that_names_another_statement_is_not_enough(self):
+        b02 = topped(page(1, B02_CODES, B02_TITLE), "Mẫu số B 03 - DN")
+        self.assertEqual(self.found(b02), ([("B02", [1])], []))
+
+    def test_the_title_and_codes_agreeing_warn_of_nothing(self):
+        self.assertEqual(self.found(self.b01(), page(2, B02_CODES, B02_TITLE)),
+                         ([("B01", [1]), ("B02", [2])], []))
+
+    def test_too_few_codes_tell_nothing(self):
+        got, warned = self.found(page(1, ["01", "02", "10"], B01_TITLE))
+        self.assertEqual(warned, [])
+
+
+class UntitledStartingOver(unittest.TestCase):
+    """An untitled page that would go on with a statement but whose codes start again."""
+    def found(self, *pages):
+        warned = []
+        got = [(s["statement"], s["pages"]) for s in statements_of({"pages": list(pages)},
+                                                                   warnings=warned)]
+        return got, [(w["page"], w["title"], w["codes"]) for w in warned]
+
+    def test_codes_shared_by_two_statements_are_left_out_and_warned_of(self):
+        # a cash flow's codes that an income statement prints too: which one, unknown
+        again = ["01", "02", "10", "11", "20", "21", "22", "30", "40", "50"]
+        self.assertEqual(self.found(page(1, B02_CODES, B02_TITLE), page(2, again)),
+                         ([("B02", [1])], [(2, "untitled", "start over")]))
+
+    def test_codes_going_on_join_the_statement(self):
+        got, warned = self.found(page(1, ["01", "02", "10", "11", "20"], B02_TITLE),
+                                 page(2, ["21", "22", "30", "40", "50", "60"]))
+        self.assertEqual((got, warned), ([("B02", [1, 2])], []))
+
+    def test_a_titled_statement_printed_again_is_its_own(self):
+        got, warned = self.found(page(1, B02_CODES, B02_TITLE), page(2, B02_CODES, B02_TITLE))
+        self.assertEqual((got, warned), ([("B02", [1]), ("B02", [2])], []))
+
+    def test_a_balance_sheet_page_printed_again_is_left_out(self):
+        codes = ["100", "110", "111", "120", "130", "131"]
+        self.assertEqual(self.found(page(1, codes, B01_TITLE), page(2, codes)),
+                         ([("B01", [1])], [(2, "untitled", "start over")]))
+
+
+INCOME = [("01", 1000), ("02", 100), ("10", 900), ("11", 600), ("20", 300), ("21", 50), ("22", 30),
+          ("25", 20), ("26", 100), ("30", 200), ("31", 10), ("32", 5), ("40", 5), ("50", 205),
+          ("51", 41), ("52", 0), ("60", 164)]
+
+
+def income(figures):
+    return {"statement": "B02", "rows": [{"code": c, "values": [v if v is None else
+                                          {"text": str(v), "value": v, "sure": True}]}
+                                         for c, v in figures]}
+
+
+class SumsFail(unittest.TestCase):
+    def test_figures_that_add_up_are_kept(self):
+        s = income(INCOME)
+        sums_fail(s, ("2014",))
+        self.assertEqual([r["values"][0]["value"] for r in s["rows"]], [v for _, v in INCOME])
+        self.assertNotIn("sums_fail", s)
+
+    def test_figures_a_row_off_are_left_unsure(self):
+        # each code beside the figure of the line under it, as when a code column runs a line off
+        s = income([(c, v) for (c, _), (_, v) in zip(INCOME, INCOME[1:] + [(None, None)])])
+        sums_fail(s, ("2014",))
+        self.assertEqual(s["sums_fail"], [0])
+        self.assertTrue(all(r["values"][0] is None or (r["values"][0]["value"] is None
+                                                        and not r["values"][0]["sure"]) for r in s["rows"]))
+        self.assertEqual(s["rows"][0]["values"][0]["text"], "100")   # what was read stays in place
+
+    def test_one_misprinted_total_is_left_alone(self):
+        s = income([(c, 165 if c == "60" else v) for c, v in INCOME])
+        sums_fail(s, ("2014",))
+        self.assertNotIn("sums_fail", s)
+        self.assertEqual(s["rows"][-1]["values"][0]["value"], 165)
+
+    def test_every_form_it_may_be_must_fail(self):
+        s = income([(c, v) for (c, _), (_, v) in zip(INCOME, INCOME[1:] + [(None, None)])])
+        with mock.patch("fs_rows.sums_of", side_effect=lambda form, *a: [] if form == "2026"
+                        else [(t, t, "fails") for t in ("10", "20", "30")]):
+            sums_fail(s, ("2014", "2026"))
+        self.assertNotIn("sums_fail", s)

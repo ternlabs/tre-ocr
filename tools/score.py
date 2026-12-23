@@ -40,7 +40,12 @@ for all pages, stamped pages and pages without a stamp.
   run's numbers on sure lines. Not on set A, whose truth holds only what the English
   twin prints, so a right number the twin lacks would count as wrong. All sets also
   report the sure numbers within 2 edits of a truth number otherwise unread: on A that
-  is a floor for wrong-when-sure, not the figure.
+  is a floor for wrong-when-sure, not the figure. A wrong sure number on a line like no
+  truth line (see short words) is also counted apart, as outside lines, with the
+  wrong-when-sure of the rest beside the whole: a truth that splits or drops a line
+  (a text layer, set B) makes a right number look wrong, but so can a badly misread line,
+  so neither figure replaces the other. An excused number is one the truth does not
+  claim: a read is matched to a truth copy first, so precision cannot pass 1.
 - **Short words** (not A): words of 1 or 2 digits with their letters ("17B", "05"),
   compared by their digits (records.short_numbers). Recall over the page; and on a run
   that marks unsure lines, wrong-when-sure, each sure line checked against the truth
@@ -354,10 +359,12 @@ def score_page(t: dict, ocr: str | None, set_: str) -> tuple[Counter, Counter]:
         if g == "text":
             c.update(marks(x, span))
     c["inserted"] = sum(1 for ch, k in zip(ob, claimed) if not k and ch.isalnum())
-    excused = Counter(t.get("excused", []))
-    c["numbers_read"] = sum((in_lines - excused).values())
-    c["numbers_read_right"] = sum((truth & in_lines).values())
-    c["numbers_read_outside"] = sum((read - excused).values()) - c["numbers_read"]
+    excused = Counter(t.get("excused", []))      # only a read the truth does not claim is excused
+    right = truth & in_lines
+    c["numbers_read_right"] = sum(right.values())
+    c["numbers_read"] = c["numbers_read_right"] + sum(((in_lines - truth) - excused).values())
+    c["numbers_read_outside"] = (sum((read & truth).values()) + sum(((read - truth) - excused).values())
+                                 - c["numbers_read"])
     c.update(score_kinds(t, ocr, read))
     small = Counter(short_numbers(t["text"]))
     c["short_words"], c["short_words_found"] = sum(small.values()), sum((small & Counter(short_numbers(ocr))).values())
@@ -380,32 +387,51 @@ def score_page(t: dict, ocr: str | None, set_: str) -> tuple[Counter, Counter]:
     return c, read
 
 
+def like_line(x: str, tl: list[str]) -> tuple[float, str]:
+    """The truth line most like a run's line, and how like: a whole line, or for a line of
+    SHORT_PART characters or more (a cell or two of a table row) one that holds it."""
+    score, line = max((fuzz.ratio(x, y), y) for y in tl) if tl else (0, "")
+    if score < SHORT_LINE and len(x.strip()) >= SHORT_PART:
+        score, line = max(((fuzz.partial_ratio(x, y), y) for y in tl if len(y) >= len(x)), default=(0, ""))
+    return score, line
+
+
 def score_sure(t: dict, ocr: str, unsure: list[int]) -> Counter:
     """How a run's sure numbers fare, for a run that marks unsure lines (tools/two_readers.py)."""
     per_line = [numbers(normal(x)) for x in ocr.split("\n")]
     excused = Counter(t.get("excused", []))      # reading one is neither right nor wrong
-    sure = Counter(n for i, ns in enumerate(per_line) if i not in unsure for n in ns) - excused
     truth = Counter(t["numbers"])
+    every = Counter(n for ns in per_line for n in ns)
+    every = (every & truth) + ((every - truth) - excused)
+    sure = Counter(n for i, ns in enumerate(per_line) if i not in unsure for n in ns)
     right = sure & truth
+    sure = right + ((sure - truth) - excused)    # a truth copy is claimed before an excused one
     left, near = truth - right, 0
     for n in (sure - right).elements():
         hit = next((x for x in left if left[x] > 0 and Levenshtein.distance(n, x) <= 2), None)
         if hit:
             left[hit] -= 1
             near += 1
-    c = Counter(sure=sum(sure.values()), sure_of=sum((Counter(n for ns in per_line for n in ns) - excused).values()),
+    c = Counter(sure=sum(sure.values()), sure_of=sum(every.values()),
                 sure_right=sum(right.values()), sure_not_in_truth=sum((sure - right).values()), sure_near_missed=near)
     if "text" in t:
         tl = [x for x in t["text"].split("\n") if x.strip()]
+        wrong = sure - right                     # each wrong sure number, placed on its line
+        for i, ns in enumerate(per_line):
+            if i in unsure:
+                continue
+            mine = Counter(ns) & wrong
+            if mine:
+                wrong -= mine
+                if like_line(normal(ocr.split("\n")[i]), tl)[0] < SHORT_LINE:
+                    c["sure_not_in_truth_outside"] += sum(mine.values())
         for i, x in enumerate(normal(y) for y in ocr.split("\n")):
             ws = Counter(short_numbers(x))
             c["short_of"] += sum(ws.values())
             if i in unsure or not ws:
                 continue
             c["short_sure"] += sum(ws.values())
-            score, line = max((fuzz.ratio(x, y), y) for y in tl) if tl else (0, "")
-            if score < SHORT_LINE and len(x.strip()) >= SHORT_PART:   # a cell or two of a table row
-                score, line = max(((fuzz.partial_ratio(x, y), y) for y in tl if len(y) >= len(x)), default=(0, ""))
+            score, line = like_line(x, tl)
             if score < SHORT_LINE:
                 c["short_sure_outside"] += sum(ws.values())
             else:
@@ -428,6 +454,9 @@ def report(c: Counter, set_: str) -> dict:
                      "near_missed_share": share(c["sure_near_missed"], c["sure"])}
         if set_ != "a":
             r["sure"]["wrong_when_sure"] = share(c["sure_not_in_truth"], c["sure"])
+            out = c["sure_not_in_truth_outside"]
+            r["sure"].update(not_in_truth_outside_lines=out,
+                             wrong_when_sure_in_lines=share(c["sure_not_in_truth"] - out, c["sure"] - out))
     if set_ == "a":
         return r
     r["numbers"].update(read=c["numbers_read"], precision=share(c["numbers_read_right"], c["numbers_read"]),

@@ -30,6 +30,21 @@ class Coarse(unittest.TestCase):
     def test_the_image_says_its_resolution(self):
         self.assertEqual(image_ppi(pdf(self.tmp, 70)), {1: 70})
 
+    def test_pixels_stored_as_points_are_judged_against_a4(self):
+        # A4 scanned at 200 dpi, placed at 72: a page 23 inches across, which no filing is printed on
+        path = os.path.join(self.tmp, "big.pdf")
+        Image.new("RGB", (1654, 2339), "white").save(path, resolution=72)
+        self.assertEqual(image_ppi(path), {1: 200})
+        pages = [{"page": 1, "kind": "read", "lines": []}]
+        self.assertEqual(coarse_pages(path, pages), 0)
+
+    def test_an_oversized_page_of_few_pixels_is_still_coarse(self):
+        path = os.path.join(self.tmp, "big.pdf")
+        Image.new("RGB", (620, 877), "white").save(path, resolution=40)     # 15.5 inches across
+        self.assertEqual(image_ppi(path), {1: 75})
+        pages = [{"page": 1, "kind": "read", "lines": []}]
+        self.assertEqual(coarse_pages(path, pages), 1)
+
     def test_a_coarse_read_page_is_marked(self):
         pages = [{"page": 1, "kind": "read", "lines": []}]
         self.assertEqual(coarse_pages(pdf(self.tmp, COARSE_PPI - 20), pages), 1)

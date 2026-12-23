@@ -163,17 +163,22 @@ def crop(pages: Pages, cell: dict, side: str, statement: str, band=None) -> Imag
     code = s.get("code") or cell["code"]
     st = [x for x in pages.statements(s["sha256"]) if x["statement"] == statement]
     row = next(r for x in st for r in x["rows"] if r["code"] == code and r["page"] == s["page"])
-    im = pages.image(s["sha256"], s["page"])
-    x0, y0, x1, y1 = row["code_box"]
-    h = max(y1 - y0, 30)
-    top, bottom = max(0, int(y0 - CONTEXT * h)), min(im.height, int(y1 + CONTEXT * h))
     if band:
         left, right = band
     else:
         cols = next(c["x"] for x in st for c in x["columns"] if c["page"] == s["page"]
                     and any(r is row for r in x["rows"]))
         right = cols[s["column"]]
-        left = cols[s["column"] - 1] + PAD if s["column"] else right - 420
+        left = cols[s["column"] - 1] + PAD if s["column"] else right - (cols[1] - cols[0] if len(cols) > 1 else 420) + PAD
+    return outlined(pages.image(s["sha256"], s["page"]), row["code_box"], (left, right))
+
+
+def outlined(im: Image.Image, box, band) -> Image.Image:
+    """A page's rows around box, box outlined and the column band (left, right) beside it."""
+    x0, y0, x1, y1 = box
+    left, right = band
+    h = max(y1 - y0, 30)
+    top, bottom = max(0, int(y0 - CONTEXT * h)), min(im.height, int(y1 + CONTEXT * h))
     left = max(left, x1 + PAD)
     draw = ImageDraw.Draw(im)
     draw.rectangle((x0 - PAD, y0 - PAD, x1 + PAD, y1 + PAD), outline=(235, 120, 0), width=6)   # the code: orange

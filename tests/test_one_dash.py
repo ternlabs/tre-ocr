@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from read_pdf import a_dash, cell_parts, column_shifts, one_dash  # noqa: E402
+from read_pdf import a_dash, cell_parts, column_shifts, on_a_rule, one_dash, ruled_lines  # noqa: E402
 
 
 def page(*bars):
@@ -172,6 +172,120 @@ class Cells(unittest.TestCase):
         rows = [ROWS[0], dict(ROWS[1], code_box=[20, 100, 50, 120.6])]
         g = page((280, 108, 292, 112), (270, 122, 284, 130))
         self.assertIsNotNone(a_dash(cell_parts(g, rows, 1, XS, 0, reach=False)))
+
+
+def faint(g, shade, *bars):
+    for x0, y0, x1, y1 in bars:
+        g[y0:y1, x0:x1] = shade
+    return g
+
+
+class Faint(unittest.TestCase):
+    """A dash printed faint: no ink at print's level (128), one bar at the blank cells' (200)."""
+
+    def test_no_ink_at_prints_level(self):
+        self.assertEqual(cell_parts(faint(page(), 170, (280, 108, 292, 112)), ROWS, 1, XS, 0), [])
+
+    def test_one_bar_at_the_lighter_level(self):
+        g = faint(page(), 170, (280, 108, 292, 112))
+        self.assertIsNotNone(a_dash(cell_parts(g, ROWS, 1, XS, 0, level=200)))
+
+    def test_a_faint_figure_is_not_a_dash(self):
+        g = faint(page(), 170, (280, 108, 292, 112), (260, 103, 263, 118))
+        self.assertIsNone(a_dash(cell_parts(g, ROWS, 1, XS, 0, level=200)))
+
+    def test_lighter_still_is_not_ink(self):
+        self.assertEqual(cell_parts(faint(page(), 230, (280, 108, 292, 112)), ROWS, 1, XS, 0, level=200), [])
+
+
+class FaintRule(unittest.TestCase):
+    """A faint bar is a patch of a faint ruled line when lighter ink runs on from its ends."""
+    BAR = [280, 108, 292, 112]
+
+    def test_a_patch_of_a_faint_rule_is_on_it(self):
+        g = faint(faint(page(), 215, (0, 108, 700, 111)), 185, (280, 108, 292, 111))
+        self.assertTrue(on_a_rule(g, self.BAR))
+
+    def test_a_rule_broken_by_short_gaps_is_still_one(self):
+        g = faint(faint(page(), 215, *[(x, 108, x + 20, 111) for x in range(292, 700, 25)]),
+                  185, (280, 108, 292, 111))
+        self.assertTrue(on_a_rule(g, self.BAR))
+
+    def test_a_rule_running_one_way_only(self):
+        g = faint(faint(page(), 215, (292, 109, 420, 110)), 185, (280, 108, 292, 112))
+        self.assertTrue(on_a_rule(g, self.BAR))
+
+    def test_a_lone_faint_dash_is_not_on_a_rule(self):
+        self.assertFalse(on_a_rule(faint(page(), 185, (280, 108, 292, 112)), self.BAR))
+
+    def test_a_figure_further_along_the_row_is_not_a_rule(self):
+        g = faint(page(), 185, (280, 108, 292, 112), (400, 100, 520, 120))
+        self.assertFalse(on_a_rule(g, self.BAR))
+
+    def test_paler_than_a_rule_is_paper(self):
+        g = faint(faint(page(), 240, (0, 108, 700, 111)), 185, (280, 108, 292, 111))
+        self.assertFalse(on_a_rule(g, self.BAR))
+
+
+class RuleEdge(unittest.TestCase):
+    """A scanned rule's gray edge, taken at the blank cells' level, is the rule, not ink: in
+    stretches it reaches a pixel or two past the mask, which is widened by BLANK_RULE[1]."""
+    RULES = Cells.RULES                     # the bottom rule: y 118-120, masked 116-122
+
+    def edged(self, reach, *dash):
+        """A cell ruled on every side; gray edge on short stretches of the bottom and right
+        rules, reaching this many pixels past their masks."""
+        g = page(*self.RULES)
+        faint(g, 190, (150, 116 - reach, 190, 118), (313, 80, 315 + reach, 100))
+        return faint(g, 170, *dash)
+
+    def test_a_faint_dash_within_edged_rules(self):
+        for reach in (1, 2):
+            with self.subTest(reach=reach):
+                g = self.edged(reach, (280, 104, 292, 108))
+                self.assertIsNotNone(a_dash(cell_parts(g, ROWS, 1, XS, 0, level=200)))
+
+    def test_edged_rules_alone_are_no_ink(self):
+        self.assertEqual(cell_parts(self.edged(2), ROWS, 1, XS, 0, level=200), [])
+
+    def test_ink_reaching_further_from_a_rule_is_ink(self):
+        g = self.edged(3, (280, 104, 292, 108))
+        self.assertIsNone(a_dash(cell_parts(g, ROWS, 1, XS, 0, level=200)))
+
+
+class FaintLine(unittest.TestCase):
+    """A line read as a dash or left empty, whose dash is printed faint: no ink at print's
+    level in its box, one bar at the lighter one, ruled lines taken out."""
+
+    @staticmethod
+    def dash(g, faint_only=False):
+        return one_dash(g, BOX, lambda: ruled_lines(g), faint_only)
+
+    def test_a_faint_dash(self):
+        self.assertTrue(self.dash(faint(page(), 170, (105, 99, 116, 103))))
+
+    def test_not_without_the_page_rules(self):
+        self.assertFalse(one_dash(faint(page(), 170, (105, 99, 116, 103)), BOX))
+
+    def test_a_faint_dash_beside_a_ruled_line(self):
+        g = faint(page(), 170, (105, 99, 116, 103), (0, 108, 700, 110))
+        self.assertTrue(self.dash(g))
+
+    def test_a_faint_figure_is_not_a_dash(self):
+        self.assertFalse(self.dash(faint(page(), 170, (105, 99, 112, 103), (116, 92, 119, 110))))
+
+    def test_a_patch_of_a_faint_rule_is_not_a_dash(self):
+        g = faint(faint(page(), 215, (0, 100, 700, 103)), 185, (105, 100, 116, 103))
+        self.assertFalse(self.dash(g))
+
+    def test_paler_than_ink_is_no_dash(self):
+        self.assertFalse(self.dash(faint(page(), 230, (105, 99, 116, 103))))
+
+    def test_faint_only_skips_a_dark_dash(self):
+        self.assertFalse(self.dash(page((105, 99, 120, 103)), faint_only=True))
+
+    def test_faint_only_finds_a_faint_dash(self):
+        self.assertTrue(self.dash(faint(page(), 170, (105, 99, 116, 103)), faint_only=True))
 
 
 class Shifted(unittest.TestCase):

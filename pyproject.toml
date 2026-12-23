@@ -1,12 +1,12 @@
 [project]
 name = "tre-ocr"
-version = "0.2.0"
+version = "0.4.0"
 description = "OCR for scanned Vietnamese documents, with the accuracy measured and unsure values left empty"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "sets/LICENSE"]
 requires-python = ">=3.10"
-authors = [{ name = "ternlabs" }]
+authors = [{ name = "Tern Labs" }]
 
 [project.urls]
 Homepage = "https://ternlabs.io"

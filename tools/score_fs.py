@@ -98,6 +98,8 @@ def truth_of(c: dict, side: str, rec: dict | None) -> tuple:
     other = (rec or {}).get(SIDES[1 - SIDES.index(side)], {})
     if "typed" in mine:
         return (mine["typed"], "typed") if mine["typed"] is not None else (None, "unreadable")
+    if "settled" in mine:
+        return mine["settled"], "summed"
     if "printed" in mine:
         v = signed(c[side]["value"], mine["printed"])
         return (v, "sign") if v is not None else (None, "unreadable")

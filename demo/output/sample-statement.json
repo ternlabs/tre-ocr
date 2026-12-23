@@ -1,0 +1,618 @@
+{
+ "schema": "urn:schema:fs-read:1",
+ "tool": "0.4.0",
+ "profile": "statements",
+ "sha256": "74eef7d2303e800986791a9f68a8e9dd822a5f848d471e457ea784600d147b80",
+ "measured": true,
+ "notes": [
+  "Financial statements are not passed. They were tested on seven fresh sets, each scored once; the last met its minimum mark on five scores and missed one. METHOD.md gives the scores and limits.",
+  "A figure is given only when the reader is sure of it. An empty one is final: no person checks it.",
+  "A figure is a whole number with its sign, in the statement's unit, as printed; \"-\" is zero. Figures are never corrected, even where the filing disagrees with itself.",
+  "Read: the balance sheet, income statement and cash flow. Not read: the notes, the auditor's report."
+ ],
+ "form": "2014",
+ "statements": [
+  {
+   "statement": "B01",
+   "title": "bang can doi ke toan",
+   "form_printed": "B 01 - DN",
+   "unit": "VND",
+   "pages": [
+    1
+   ],
+   "columns": [
+    {
+     "page": 1,
+     "headings": [
+      "",
+      "Đơn vị tính: VND"
+     ]
+    }
+   ],
+   "rows": [
+    {
+     "code": "100",
+     "code_sure": true,
+     "label": "A. TÀI SẢN NGẮN HẠN",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": 266392139697,
+       "how": "read"
+      },
+      {
+       "value": 237961438923,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "110",
+     "code_sure": true,
+     "label": "I. Tiền và các khoản tương đương tiền",
+     "note": "V.1",
+     "page": 1,
+     "values": [
+      {
+       "value": 48215630274,
+       "how": "read"
+      },
+      {
+       "value": 39874105662,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "120",
+     "code_sure": true,
+     "label": "II. Đầu tư tài chính ngắn hạn",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": 0,
+       "how": "read"
+      },
+      {
+       "value": 0,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "130",
+     "code_sure": true,
+     "label": "III. Các khoản phải thu ngắn hạn",
+     "note": "V.2",
+     "page": 1,
+     "values": [
+      {
+       "value": 96402118905,
+       "how": "read"
+      },
+      {
+       "value": 88730461220,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "140",
+     "code_sure": true,
+     "label": "IV. Hàng tồn kho",
+     "note": "V.3",
+     "page": 1,
+     "values": [
+      {
+       "value": 121774390518,
+       "how": "read"
+      },
+      {
+       "value": 109356872041,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "200",
+     "code_sure": true,
+     "label": "B. TÀI SẢN DÀI HẠN",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": 179002576907,
+       "how": "read"
+      },
+      {
+       "value": 176581869806,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "220",
+     "code_sure": true,
+     "label": "I. Tài sản cố định",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": 171584307557,
+       "how": "read"
+      },
+      {
+       "value": 169679316688,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "221",
+     "code_sure": true,
+     "label": "1. Tài sản cố định hữu hình",
+     "note": "V.4",
+     "page": 1,
+     "values": [
+      {
+       "value": 171584307557,
+       "how": "read"
+      },
+      {
+       "value": 169679316688,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "222",
+     "code_sure": true,
+     "label": "- Nguyên giá",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": 268940512370,
+       "how": "read"
+      },
+      {
+       "value": 251308764190,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "223",
+     "code_sure": true,
+     "label": "- Giá trị hao mòn lũy kế",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": -97356204813,
+       "how": "read"
+      },
+      {
+       "value": -81629447502,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "260",
+     "code_sure": true,
+     "label": "II. Tài sản dài hạn khác",
+     "note": "V.5",
+     "page": 1,
+     "values": [
+      {
+       "value": 7418269350,
+       "how": "read"
+      },
+      {
+       "value": 6902553118,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "270",
+     "code_sure": true,
+     "label": "TỔNG CỘNG TÀI SẢN",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": 445394716604,
+       "how": "read"
+      },
+      {
+       "value": 414543308729,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "300",
+     "code_sure": true,
+     "label": "C. NỢ PHẢI TRẢ",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": 200387554691,
+       "how": "read"
+      },
+      {
+       "value": 198200208376,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "310",
+     "code_sure": true,
+     "label": "I. Nợ ngắn hạn",
+     "note": "V.6",
+     "page": 1,
+     "values": [
+      {
+       "value": 142087554691,
+       "how": "read"
+      },
+      {
+       "value": 133450208376,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "330",
+     "code_sure": true,
+     "label": "II. Nợ dài hạn",
+     "note": "V.7",
+     "page": 1,
+     "values": [
+      {
+       "value": 58300000000,
+       "how": "read"
+      },
+      {
+       "value": 64750000000,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "400",
+     "code_sure": true,
+     "label": "D. VỐN CHỦ SỞ HỮU",
+     "note": "V.8",
+     "page": 1,
+     "values": [
+      {
+       "value": 245007161913,
+       "how": "read"
+      },
+      {
+       "value": 216343100353,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "440",
+     "code_sure": true,
+     "label": "TỔNG CỘNG NGUỒN VỐN",
+     "note": "",
+     "page": 1,
+     "values": [
+      {
+       "value": 445394716604,
+       "how": "read"
+      },
+      {
+       "value": 414543308729,
+       "how": "read"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "statement": "B02",
+   "title": "bao cao ket qua hoat dong kinh doanh",
+   "form_printed": "B 02 - DN",
+   "unit": "VND",
+   "pages": [
+    2
+   ],
+   "columns": [
+    {
+     "page": 2,
+     "headings": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH",
+      "Đơn vị tính: VND"
+     ]
+    }
+   ],
+   "rows": [
+    {
+     "code": "01",
+     "code_sure": true,
+     "label": "1. Doanh thu bán hàng và cung cấp dịch vụ",
+     "note": "VI.1",
+     "page": 2,
+     "values": [
+      {
+       "value": 185903442116,
+       "how": "read"
+      },
+      {
+       "value": 162087935404,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "02",
+     "code_sure": true,
+     "label": "2. Các khoản giảm trừ doanh thu VI.[?]",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 1340652870,
+       "how": "read"
+      },
+      {
+       "value": 879310255,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "10",
+     "code_sure": true,
+     "label": "3. Doanh thu thuần về bán hàng và cung cấp dịch vụ",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 184562789246,
+       "how": "read"
+      },
+      {
+       "value": 161208625149,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "11",
+     "code_sure": true,
+     "label": "4. Giá vốn hàng bán",
+     "note": "VI.3",
+     "page": 2,
+     "values": [
+      {
+       "value": 131947208533,
+       "how": "read"
+      },
+      {
+       "value": 118356490127,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "20",
+     "code_sure": true,
+     "label": "5. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 52615580713,
+       "how": "read"
+      },
+      {
+       "value": 42852135022,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "21",
+     "code_sure": true,
+     "label": "6. Doanh thu hoạt động tài chính",
+     "note": "VI.4",
+     "page": 2,
+     "values": [
+      {
+       "value": 1204587316,
+       "how": "read"
+      },
+      {
+       "value": 968402771,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "22",
+     "code_sure": true,
+     "label": "7. Chi phí tài chính",
+     "note": "VI.5",
+     "page": 2,
+     "values": [
+      {
+       "value": 4386120904,
+       "how": "read"
+      },
+      {
+       "value": 4517883260,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "25",
+     "code_sure": true,
+     "label": "8. Chi phí bán hàng",
+     "note": "VI.6",
+     "page": 2,
+     "values": [
+      {
+       "value": 9872345610,
+       "how": "read"
+      },
+      {
+       "value": 9106254388,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "26",
+     "code_sure": true,
+     "label": "9. Chi phí quản lý doanh nghiệp",
+     "note": "VI.7",
+     "page": 2,
+     "values": [
+      {
+       "value": 11507981245,
+       "how": "read"
+      },
+      {
+       "value": 10638772019,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "30",
+     "code_sure": true,
+     "label": "10. Lợi nhuận thuần từ hoạt động kinh doanh",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 28053720270,
+       "how": "read"
+      },
+      {
+       "value": 19557628126,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "31",
+     "code_sure": true,
+     "label": "11. Thu nhập khác",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 412563908,
+       "how": "read"
+      },
+      {
+       "value": 57204316,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "32",
+     "code_sure": true,
+     "label": "12. Chi phí khác",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 96240157,
+       "how": "read"
+      },
+      {
+       "value": 318649702,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "40",
+     "code_sure": true,
+     "label": "13. Lợi nhuận khác",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 316323751,
+       "how": "read"
+      },
+      {
+       "value": -261445386,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "50",
+     "code_sure": true,
+     "label": "14. Tổng lợi nhuận kế toán trước thuế",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 28370044021,
+       "how": "read"
+      },
+      {
+       "value": 19296182740,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "51",
+     "code_sure": true,
+     "label": "15. Chi phí thuế thu nhập doanh nghiệp hiện hành",
+     "note": "VI.8",
+     "page": 2,
+     "values": [
+      {
+       "value": 5674008804,
+       "how": "read"
+      },
+      {
+       "value": 3859236548,
+       "how": "read"
+      }
+     ]
+    },
+    {
+     "code": "60",
+     "code_sure": true,
+     "label": "16. Lợi nhuận sau thuế thu nhập doanh nghiệp",
+     "note": "",
+     "page": 2,
+     "values": [
+      {
+       "value": 22696035217,
+       "how": "read"
+      },
+      {
+       "value": 15436946192,
+       "how": "read"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "left_out": []
+}

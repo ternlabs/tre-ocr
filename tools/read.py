@@ -7,6 +7,11 @@ empty is final.
 - **Refused before any page is read** when the meta's title is of a kind the sets did not
   measure, or there is no title: the output is measured: false, its reason, no text.
   --unmeasured reads it all the same, still marked measured: false.
+- **Financial statements** (profile "statements", schemas/fs-read.schema.json) are read
+  as the statement sets were: the balance sheet, income statement and cash flow, each
+  figure sure or empty. Refused without a symbol in the listing (a bank's, securities
+  firm's or insurer's forms differ, and only the listing tells), for those firms, and
+  for capital-adequacy reports; a file that reads mostly as English is not measured.
 - **Company:** only when it matches the listing's name for the meta's symbol; else empty.
 - **Number, place:** as the rule found them, "rule, unchecked".
 - **Date:** checked against the meta's published day when given: a date after it (one
@@ -19,7 +24,7 @@ Meta: {"title": ..., "symbol": ... (optional), "published": "YYYY-MM-DD..." (opt
 A batch is a JSON-lines file of {"pdf": path, "meta": {...}}: the models load once.
 
 Writes <out>/<first 16 hex of the SHA-256>.json per PDF, valid against
-schemas/read.schema.json, and prints per PDF its batch line, output file and status. One
+schemas/read.schema.json (schemas/fs-read.schema.json for statements), and prints per PDF its batch line, output file and status. One
 output per PDF: a later job for the same PDF replaces it.
 Exit 0: all read; 2: some refused, none failed; 1: any failed.
 
@@ -39,10 +44,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)                                         # works under python -I too
 from grow_set_b import wanted  # noqa: E402
-from sort_kinds import kind_of  # noqa: E402
+from sort_kinds import PROFILE, fold, kind_of  # noqa: E402
 
-VERSION = "0.2.1"                   # the tool: v0.2, read without a person
+VERSION = "0.4.0"                   # the tool: v0.4, statements added
 SCHEMA = "urn:schema:pdf-read:1"    # schemas/read.schema.json's $id; its major number
+FS_SCHEMA = "urn:schema:fs-read:1"  # schemas/fs-read.schema.json's
+CAPITAL = re.compile(r"ty le an toan tai chinh")     # filed as a statement, a capital-adequacy report
+FS_NOTES = [
+    "Financial statements are not passed. They were tested on seven fresh sets, each scored once; "
+    "the last met its minimum mark on five scores and missed one. METHOD.md gives the scores and limits.",
+    "A figure is given only when the reader is sure of it. An empty one is final: no person checks it.",
+    "A figure is a whole number with its sign, in the statement's unit, as printed; \"-\" is zero. "
+    "Figures are never corrected, even where the filing disagrees with itself.",
+    "Read: the balance sheet, income statement and cash flow. Not read: the notes, the auditor's report.",
+]
 FIELDS = ("company", "number", "place", "date")
 GRACE = timedelta(days=1)           # a document dated the day after it was published: time zones
 VI_DATE_RE = re.compile(r"ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})", re.I)
@@ -82,15 +97,99 @@ def published_of(meta: dict) -> date | None:
         raise ValueError("meta.published is not a date (YYYY-MM-DD)") from None
 
 
-def refusal(meta: dict) -> str | None:
-    """Why this filing is not read, from its title alone; None to read it."""
+def profile_of(meta: dict) -> str:
+    """"statements" for a financial statement's title, else "disclosures"."""
+    title = meta.get("title")
+    ok = isinstance(title, str) and title.strip()
+    return "statements" if ok and PROFILE.get(kind_of(title)) == "financial_statements" else "disclosures"
+
+
+def refusal(meta: dict, symbols: dict | None = None) -> str | None:
+    """Why this filing is not read, from its meta alone; None to read it."""
     title = meta.get("title")
     if not isinstance(title, str) or not title.strip():
         return "no title in the meta: its kind cannot be told"
+    if profile_of(meta) == "statements":
+        if CAPITAL.search(fold(title)):
+            return "a capital-adequacy report: not measured"
+        symbol = meta.get("symbol")
+        if not symbol:
+            return "statements need a symbol in the meta: a financial firm's forms cannot be ruled out without it"
+        if symbols is None:
+            return "statements need the cached listing: a financial firm's forms cannot be ruled out without it"
+        names = symbols.get(str(symbol).upper())
+        if not names:
+            return "symbol not in the listing: a financial firm's forms cannot be ruled out"
+        from grow_set_h import financial
+        if financial(names):
+            return "a bank's, securities firm's, insurer's or finance company's statements: their forms differ, not measured"
+        return None
     kind = kind_of(title)
     if not wanted(kind):
         return f"a kind not measured: {kind}"
     return None
+
+
+def figure(v: dict | None, k: int, row: dict, unchecked: set) -> dict:
+    """One cell of a statement row: the value when sure, else null and why."""
+    if k in row.get("blank", ()):
+        return {"value": None, "how": "looked at, no ink"}
+    if not v:
+        return {"value": None, "how": "no figure found"}
+    if k in unchecked:
+        return {"value": None, "how": "its column's printed sums mostly fail"}
+    if v.get("value") is None:
+        return {"value": None, "how": "unsure"}
+    return {"value": v["value"], "how": "read"}
+
+
+def statements_out(found: list[dict], left_out: list[dict]) -> dict:
+    """The statements as the output gives them: no boxes, every figure sure or empty."""
+    from fs_codes import form_of
+    out = []
+    for s in found:
+        heads = {c["page"]: c["headings"] for c in s["columns"]}
+        unchecked = set(s.get("sums_fail", ()))
+        out.append({
+            "statement": s["statement"], "title": s["title"], "form_printed": s["form"],
+            "unit": s["unit"], "pages": s["pages"],
+            "columns": [{"page": pg, "headings": heads.get(pg, [])} for pg in s["pages"]],
+            "rows": [{"code": r["code"], "code_sure": r["code_sure"], "label": r["label"],
+                      "note": r["note"], "page": r["page"],
+                      **({"printed": r["printed"]} if r.get("printed") else {}),
+                      "values": [figure(v, k, r, unchecked) for k, v in enumerate(r["values"])]}
+                     for r in s["rows"]],
+        })
+    return {"form": form_of(found), "statements": out,
+            "left_out": [{"page": w["page"], "why": f"its heading ({w['title']}) and codes ({w['codes']}) disagree"}
+                         for w in left_out]}
+
+
+def read_statements(path: str, readers, why: str | None) -> dict:
+    """A financial statement read as the statement sets were: drawn (text-layer pages
+    rendered too), sideways pages turned, looked at again, then its rows placed. why: the
+    refusal it is read in spite of (--unmeasured), or None."""
+    from fs_rows import statements_of
+    from fs_turn import upright
+    from grow_set_h import mostly_english
+    from read_pdf import draft, look_again
+    from sample_pairs import sha256_of
+    head = {"schema": FS_SCHEMA, "tool": VERSION, "profile": "statements", "sha256": sha256_of(path)}
+    with tempfile.TemporaryDirectory() as tmp:
+        d = draft(path, tmp, readers, None)
+        images = os.path.join(tmp, "images")
+        if mostly_english(d):
+            return {**head, "measured": False,
+                    "reason": "most pages read as English: statements were measured in Vietnamese only",
+                    "notes": FS_NOTES}
+        upright(d, images, readers)
+        look_again(d, images, path, readers)
+        left_out = []
+        found = statements_of(d, path, images=images, warnings=left_out)
+    out = {**head, "measured": why is None}
+    if why:
+        out["reason"] = why + "; read on request (--unmeasured)"
+    return {**out, "notes": FS_NOTES, **statements_out(found, left_out)}
 
 
 def fields_of(d: dict, kinds: dict, filer_state: str, published: date | None) -> dict:
@@ -138,15 +237,24 @@ def notes_of(notes: list[str]) -> list[str]:
     return out
 
 
+def head_of(meta: dict) -> dict:
+    """An output's first fields, by the profile its meta asks for."""
+    if profile_of(meta) == "statements":
+        return {"schema": FS_SCHEMA, "tool": VERSION, "profile": "statements"}
+    return {"schema": SCHEMA, "tool": VERSION, "profile": "disclosures"}
+
+
 def read_one(path: str, meta: dict, readers, symbols: dict | None, unmeasured: bool) -> dict:
     from read_pdf import draft
     from sample_pairs import sha256_of
     sha = sha256_of(path)
     head = {"schema": SCHEMA, "tool": VERSION, "profile": "disclosures", "sha256": sha}
     published = published_of(meta)
-    why = refusal(meta)
+    why = refusal(meta, symbols)
     if why and not unmeasured:
         raise Refused(why)
+    if profile_of(meta) == "statements":
+        return read_statements(path, readers, why)
     symbol = meta.get("symbol")
     filer, filer_state = None, "listed"
     if not symbol:
@@ -215,17 +323,16 @@ def main():
                 raise ValueError("a job needs a pdf path and a meta object")
             if not os.path.isfile(path):
                 raise ValueError("no such file")
-            if readers is None and (a.unmeasured or not refusal(meta)):
+            if readers is None and (a.unmeasured or not refusal(meta, symbols)):
                 from read_pdf import ROUND1, Readers
                 readers = Readers(ROUND1, a.device)
             r = read_one(path, meta, readers, symbols, a.unmeasured)
         except Refused as e:
             from sample_pairs import sha256_of
-            r = {"schema": SCHEMA, "tool": VERSION, "profile": "disclosures", "sha256": sha256_of(path),
-                 "measured": False, "reason": str(e)}
+            r = {**head_of(meta), "sha256": sha256_of(path), "measured": False, "reason": str(e)}
             status, refused = "refused", refused + 1
         except Exception as e:                      # noqa: BLE001  one file's failure is its own
-            r = {"schema": SCHEMA, "tool": VERSION, "profile": "disclosures", "measured": False,
+            r = {**head_of(meta if isinstance(meta, dict) else {}), "measured": False,
                  "reason": "failed: " + (type(e).__name__ + ": " + str(e).replace(str(path), "<pdf>"))[:200]}
             status, failed = "failed", failed + 1
             try:

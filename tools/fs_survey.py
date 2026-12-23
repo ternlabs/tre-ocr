@@ -4,7 +4,8 @@ For each primary statement found by tools/fs_rows.py: the form printed, the unit
 pages it spans, its rows and columns, and the share of its values read as sure. For
 each file: its pages, how they were read (scan, text layer, turned upright), and where
 the statements and the notes begin. Counts only; no value is printed. Last, where a
-file's contents page and the statements found disagree (tools/fs_contents.py), its flags.
+file's contents page and the statements found disagree (tools/fs_contents.py), its flags;
+and the pages left out because their heading and codes disagree (fs_rows.statements_of).
 
 Usage: .venv/bin/python -I tools/fs_survey.py sets/statements-h.jsonl data/set-h/drafts
 """
@@ -50,12 +51,15 @@ def main():
     by = {k: [] for k in KINDS}
     pages = Counter()
     sizes, notes_at, first_at, missing, extra, kinds_found = [], [], [], Counter(), 0, 0
-    contents, flagged = 0, []
+    contents, flagged, warned = 0, [], []
     for f in files:
         with open(os.path.join(drafts, f["sha256"][:16] + ".draft.json"), encoding="utf-8") as fh:
             d = json.load(fh)
         pdf = os.path.join("cache", "pdfs", d["file"])
-        ss = statements_of(d, pdf if os.path.exists(pdf) else None, images=os.path.join(drafts, "images"))
+        ws = []
+        ss = statements_of(d, pdf if os.path.exists(pdf) else None, images=os.path.join(drafts, "images"),
+                           warnings=ws)
+        warned += [(f["sha256"][:16], w) for w in ws]
         sizes.append(len(d["pages"]))
         got = check(d, ss, pdf if os.path.exists(pdf) else None)
         if got is not None:
@@ -109,6 +113,9 @@ def main():
           f"{contents - len({k for k, _ in flagged})}")
     for k, x in flagged:
         print(f"  {k} {x}")
+    print(f"\npages left out, heading and codes disagree: {len(warned)}")
+    for k, w in warned:
+        print(f"  {k} page {w['page']}: headed {w['title']}, codes {w['codes']}'s")
 
 
 if __name__ == "__main__":

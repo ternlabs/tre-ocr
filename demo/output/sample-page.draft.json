@@ -1,0 +1,510 @@
+{
+ "file": "sample-page.pdf",
+ "sha256": "9e50391abcb51619729478d9bc7f559c7889f0002109ae0d7c964cf6febdc3c4",
+ "profile": "disclosures",
+ "drafted": "2026-12-23T05:09:53+00:00",
+ "filer": null,
+ "notes": [
+  "Machine read. Check what matters before relying on it.",
+  "Numbers on sure lines: 1 wrong of 535 on one test set (F), at most about 1.1% at 95%; that one was the date in a digital signature box, printed but not the document's.",
+  "A number can be missing with nothing to mark it: 98.7% of numbers were found on F, and a line the detector never boxes leaves no trace.",
+  "Every number on an unsure line is left empty, [?], for a person.",
+  "Weak spots: the heading's document number and dates. Heading fields are found by a rule and every one goes to a person: the company passed its test on F at the limit (1 wrong of 27), then was wrong 2 of 5 times in a spot check of other files.",
+  "Text-layer pages are taken as filed, not read, and were not measured as output.",
+  "Tone marks and words were not checked by a person on any test set.",
+  "Pages of kinds the test sets left out (lists of people, identity fields, English pages) are read but were never measured; a list of people on a scan is not found as one."
+ ],
+ "documents": [
+  {
+   "doc": 0,
+   "pages": [
+    1
+   ],
+   "number": {
+    "value": "47/2025/CV-VDTX",
+    "state": "confirm",
+    "page": 1,
+    "lines": [
+     2
+    ]
+   },
+   "place": {
+    "value": "Hà Nội",
+    "state": "confirm",
+    "page": 1,
+    "lines": [
+     5
+    ]
+   },
+   "date": {
+    "value": "ngày 20 tháng 10 năm 2025",
+    "state": "confirm",
+    "page": 1,
+    "lines": [
+     5
+    ]
+   },
+   "company": {
+    "value": null,
+    "state": "empty",
+    "page": 1,
+    "lines": [
+     0,
+     1
+    ]
+   }
+  }
+ ],
+ "pages": [
+  {
+   "page": 1,
+   "doc": 0,
+   "stamp": "yes",
+   "key": "9e50391abcb51619-p1",
+   "kind": "read",
+   "seconds": 3.8,
+   "lines": [
+    {
+     "text": "CÔNG TY CỔ PHẦN",
+     "sure": false,
+     "box": [
+      349,
+      172,
+      828,
+      238
+     ]
+    },
+    {
+     "text": "VÍ DỤ TRE XANH",
+     "sure": false,
+     "box": [
+      378,
+      246,
+      801,
+      301
+     ]
+    },
+    {
+     "text": "Số: 47/2025/CV-VDTX",
+     "sure": true,
+     "box": [
+      350,
+      347,
+      829,
+      401
+     ]
+    },
+    {
+     "text": "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
+     "sure": false,
+     "box": [
+      1207,
+      165,
+      2253,
+      234
+     ]
+    },
+    {
+     "text": "Độc lập - Tự do - Hạnh phúc",
+     "sure": true,
+     "box": [
+      1417,
+      239,
+      2041,
+      300
+     ]
+    },
+    {
+     "text": "Hà Nội, ngày 20 tháng 10 năm 2025",
+     "sure": true,
+     "box": [
+      1359,
+      337,
+      2099,
+      399
+     ]
+    },
+    {
+     "text": "CÔNG VĂN GIẢI TRÌNH",
+     "sure": false,
+     "box": [
+      875,
+      491,
+      1591,
+      563
+     ]
+    },
+    {
+     "text": "Về kết quả kinh doanh quý 3 năm 2025",
+     "sure": true,
+     "box": [
+      836,
+      583,
+      1629,
+      649
+     ]
+    },
+    {
+     "text": "Kính gửi: Sở Giao dịch Chứng khoán và quý cổ đông",
+     "sure": true,
+     "box": [
+      284,
+      717,
+      1442,
+      784
+     ]
+    },
+    {
+     "text": "Công ty Cổ phân Ví Dụ Tre Xanh (mã chứng khoán: VDTX) giải trình kết quả",
+     "sure": true,
+     "box": [
+      289,
+      824,
+      1868,
+      891
+     ]
+    },
+    {
+     "text": "kinh doanh quý 3 năm 2025 so với cùng kỳ năm trước như sau:",
+     "sure": true,
+     "box": [
+      287,
+      913,
+      1564,
+      974
+     ]
+    },
+    {
+     "text": "Đơn vị: triệu đồng",
+     "sure": false,
+     "box": [
+      1783,
+      1000,
+      2163,
+      1054
+     ]
+    },
+    {
+     "text": "Quý 3/2025",
+     "sure": true,
+     "box": [
+      1186,
+      1101,
+      1443,
+      1166
+     ]
+    },
+    {
+     "text": "Quý 3/2024",
+     "sure": true,
+     "box": [
+      1589,
+      1099,
+      1842,
+      1162
+     ]
+    },
+    {
+     "text": "Tăng",
+     "sure": true,
+     "box": [
+      1977,
+      1094,
+      2111,
+      1166
+     ]
+    },
+    {
+     "text": "Chỉ tiêu",
+     "sure": true,
+     "box": [
+      319,
+      1106,
+      506,
+      1168
+     ]
+    },
+    {
+     "text": "184.562",
+     "sure": true,
+     "box": [
+      1316,
+      1203,
+      1491,
+      1261
+     ]
+    },
+    {
+     "text": "161.208",
+     "sure": true,
+     "box": [
+      1716,
+      1201,
+      1891,
+      1257
+     ]
+    },
+    {
+     "text": "14,5%",
+     "sure": true,
+     "box": [
+      2007,
+      1198,
+      2151,
+      1260
+     ]
+    },
+    {
+     "text": "Doanh thu thuần",
+     "sure": true,
+     "box": [
+      320,
+      1211,
+      663,
+      1265
+     ]
+    },
+    {
+     "text": "131.947",
+     "sure": true,
+     "box": [
+      1316,
+      1302,
+      1492,
+      1361
+     ]
+    },
+    {
+     "text": "118.356",
+     "sure": true,
+     "box": [
+      1720,
+      1299,
+      1893,
+      1358
+     ]
+    },
+    {
+     "text": "11,5%",
+     "sure": true,
+     "box": [
+      2009,
+      1296,
+      2152,
+      1361
+     ]
+    },
+    {
+     "text": "Giá vốn hàng bán",
+     "sure": true,
+     "box": [
+      322,
+      1308,
+      688,
+      1368
+     ]
+    },
+    {
+     "text": "52.615",
+     "sure": true,
+     "box": [
+      1339,
+      1401,
+      1494,
+      1461
+     ]
+    },
+    {
+     "text": "42.852",
+     "sure": true,
+     "box": [
+      1739,
+      1399,
+      1893,
+      1456
+     ]
+    },
+    {
+     "text": "22,8%",
+     "sure": true,
+     "box": [
+      2008,
+      1396,
+      2152,
+      1460
+     ]
+    },
+    {
+     "text": "Lợi nhuận gộp",
+     "sure": true,
+     "box": [
+      321,
+      1411,
+      624,
+      1470
+     ]
+    },
+    {
+     "text": "21.380",
+     "sure": true,
+     "box": [
+      1338,
+      1501,
+      1495,
+      1562
+     ]
+    },
+    {
+     "text": "19.745",
+     "sure": true,
+     "box": [
+      1742,
+      1500,
+      1894,
+      1558
+     ]
+    },
+    {
+     "text": "8,3%",
+     "sure": true,
+     "box": [
+      2028,
+      1492,
+      2158,
+      1564
+     ]
+    },
+    {
+     "text": "Chi phí bán hàng và quản lý",
+     "sure": true,
+     "box": [
+      324,
+      1506,
+      894,
+      1571
+     ]
+    },
+    {
+     "text": "31.235",
+     "sure": true,
+     "box": [
+      1339,
+      1604,
+      1494,
+      1660
+     ]
+    },
+    {
+     "text": "23.107",
+     "sure": true,
+     "box": [
+      1741,
+      1598,
+      1894,
+      1659
+     ]
+    },
+    {
+     "text": "35,2%",
+     "sure": true,
+     "box": [
+      2009,
+      1597,
+      2156,
+      1659
+     ]
+    },
+    {
+     "text": "Lợi nhuận trước thuế",
+     "sure": true,
+     "box": [
+      323,
+      1608,
+      758,
+      1667
+     ]
+    },
+    {
+     "text": "24.988",
+     "sure": true,
+     "box": [
+      1340,
+      1703,
+      1494,
+      1761
+     ]
+    },
+    {
+     "text": "18.486",
+     "sure": true,
+     "box": [
+      1742,
+      1700,
+      1895,
+      1758
+     ]
+    },
+    {
+     "text": "35,2%",
+     "sure": true,
+     "box": [
+      2008,
+      1696,
+      2154,
+      1761
+     ]
+    },
+    {
+     "text": "Lợi nhuận sau thuế",
+     "sure": true,
+     "box": [
+      322,
+      1708,
+      721,
+      1769
+     ]
+    },
+    {
+     "text": "Lợi nhuận sau thuế tăng 35,2% nhờ sản lượng bán hàng cao hơn và giá vốn",
+     "sure": true,
+     "box": [
+      292,
+      1835,
+      1811,
+      1906
+     ]
+    },
+    {
+     "text": "tăng chậm hơn doanh thu.",
+     "sure": true,
+     "box": [
+      296,
+      1928,
+      819,
+      1986
+     ]
+    },
+    {
+     "text": "Chúng tôi cam kết các thông tin trên đây là đúng sự thật.",
+     "sure": true,
+     "box": [
+      298,
+      2008,
+      1437,
+      2072
+     ]
+    },
+    {
+     "text": "Nguyễn Văn Mẫu",
+     "sure": false,
+     "box": [
+      1563,
+      2562,
+      1957,
+      2631
+     ]
+    }
+   ]
+  }
+ ]
+}

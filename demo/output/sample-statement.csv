@@ -1,0 +1,34 @@
+﻿statement,page,code,code_sure,label,note,heading_1,value_1,how_1,heading_2,value_2,how_2
+B01,1,100,true,A. TÀI SẢN NGẮN HẠN,,,266392139697,read,Đơn vị tính: VND,237961438923,read
+B01,1,110,true,I. Tiền và các khoản tương đương tiền,V.1,,48215630274,read,Đơn vị tính: VND,39874105662,read
+B01,1,120,true,II. Đầu tư tài chính ngắn hạn,,,0,read,Đơn vị tính: VND,0,read
+B01,1,130,true,III. Các khoản phải thu ngắn hạn,V.2,,96402118905,read,Đơn vị tính: VND,88730461220,read
+B01,1,140,true,IV. Hàng tồn kho,V.3,,121774390518,read,Đơn vị tính: VND,109356872041,read
+B01,1,200,true,B. TÀI SẢN DÀI HẠN,,,179002576907,read,Đơn vị tính: VND,176581869806,read
+B01,1,220,true,I. Tài sản cố định,,,171584307557,read,Đơn vị tính: VND,169679316688,read
+B01,1,221,true,1. Tài sản cố định hữu hình,V.4,,171584307557,read,Đơn vị tính: VND,169679316688,read
+B01,1,222,true,'- Nguyên giá,,,268940512370,read,Đơn vị tính: VND,251308764190,read
+B01,1,223,true,'- Giá trị hao mòn lũy kế,,,-97356204813,read,Đơn vị tính: VND,-81629447502,read
+B01,1,260,true,II. Tài sản dài hạn khác,V.5,,7418269350,read,Đơn vị tính: VND,6902553118,read
+B01,1,270,true,TỔNG CỘNG TÀI SẢN,,,445394716604,read,Đơn vị tính: VND,414543308729,read
+B01,1,300,true,C. NỢ PHẢI TRẢ,,,200387554691,read,Đơn vị tính: VND,198200208376,read
+B01,1,310,true,I. Nợ ngắn hạn,V.6,,142087554691,read,Đơn vị tính: VND,133450208376,read
+B01,1,330,true,II. Nợ dài hạn,V.7,,58300000000,read,Đơn vị tính: VND,64750000000,read
+B01,1,400,true,D. VỐN CHỦ SỞ HỮU,V.8,,245007161913,read,Đơn vị tính: VND,216343100353,read
+B01,1,440,true,TỔNG CỘNG NGUỒN VỐN,,,445394716604,read,Đơn vị tính: VND,414543308729,read
+B02,2,01,true,1. Doanh thu bán hàng và cung cấp dịch vụ,VI.1,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,185903442116,read,Đơn vị tính: VND,162087935404,read
+B02,2,02,true,2. Các khoản giảm trừ doanh thu VI.[?],,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,1340652870,read,Đơn vị tính: VND,879310255,read
+B02,2,10,true,3. Doanh thu thuần về bán hàng và cung cấp dịch vụ,,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,184562789246,read,Đơn vị tính: VND,161208625149,read
+B02,2,11,true,4. Giá vốn hàng bán,VI.3,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,131947208533,read,Đơn vị tính: VND,118356490127,read
+B02,2,20,true,5. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ,,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,52615580713,read,Đơn vị tính: VND,42852135022,read
+B02,2,21,true,6. Doanh thu hoạt động tài chính,VI.4,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,1204587316,read,Đơn vị tính: VND,968402771,read
+B02,2,22,true,7. Chi phí tài chính,VI.5,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,4386120904,read,Đơn vị tính: VND,4517883260,read
+B02,2,25,true,8. Chi phí bán hàng,VI.6,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,9872345610,read,Đơn vị tính: VND,9106254388,read
+B02,2,26,true,9. Chi phí quản lý doanh nghiệp,VI.7,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,11507981245,read,Đơn vị tính: VND,10638772019,read
+B02,2,30,true,10. Lợi nhuận thuần từ hoạt động kinh doanh,,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,28053720270,read,Đơn vị tính: VND,19557628126,read
+B02,2,31,true,11. Thu nhập khác,,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,412563908,read,Đơn vị tính: VND,57204316,read
+B02,2,32,true,12. Chi phí khác,,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,96240157,read,Đơn vị tính: VND,318649702,read
+B02,2,40,true,13. Lợi nhuận khác,,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,316323751,read,Đơn vị tính: VND,-261445386,read
+B02,2,50,true,14. Tổng lợi nhuận kế toán trước thuế,,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,28370044021,read,Đơn vị tính: VND,19296182740,read
+B02,2,51,true,15. Chi phí thuế thu nhập doanh nghiệp hiện hành,VI.8,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,5674008804,read,Đơn vị tính: VND,3859236548,read
+B02,2,60,true,16. Lợi nhuận sau thuế thu nhập doanh nghiệp,,BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH,22696035217,read,Đơn vị tính: VND,15436946192,read

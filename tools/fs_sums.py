@@ -2,8 +2,8 @@
 
 Each sum is a total line and the lines it adds up, as the circulars give them: the 2014
 form (TT200, with TT202's lines for groups) and the 2026 form (TT99/2025). A sum here is
-data, so the same list later makes cells unsure (a sum over sure cells that fails) and,
-if set H allows it, sure.
+data: the same list also empties a column whose sums mostly fail, and says what a cell
+left open must hold.
 
 **Signs.** Filings differ on printing deductions: a cost, or a contra line such as a
 provision or accumulated depreciation, is printed in parentheses by some and plain by
@@ -51,7 +51,8 @@ one of its lines sits next to a row read without its code (the line may be that 
 or the page itself prints a total its lines do not make; the first is marked in the
 output, the second is found by looking at the page.
 
-**Sure.** A sum that fails makes its cells unsure. A sum that holds makes nothing sure:
+**Sure.** A column whose sums mostly fail is left empty (fs_rows.sums_fail); one or two
+failing sums change nothing. A sum that holds makes nothing sure:
 set H could not test that, since none of its readings that reached the truth had a
 wrong figure for a holding sum to hide.
 
@@ -343,37 +344,42 @@ def gap_kind(values: dict, total: str, alts: list, width: int) -> str:
 
 # --- the check on a set's truth -------------------------------------------------------
 
-def truth_sides(truth: str) -> dict:
+def truth_sides(truth: str | None, cells: list[dict] | None = None) -> dict:
     """(sha256, statement, column) -> code -> (value, "true" | "read" | "missing"), each
-    filing's side; "missing" is a line only the other filing's reading has, its value None."""
+    filing's side; "missing" is a line only the other filing's reading has, its value None.
+    Given cells, those are taken instead of the truth folder's, with no checked truth: only
+    agreement makes a side true. A side with no filing or no column is left out."""
     checked = {}
-    path = os.path.join(truth, "checked.jsonl")
+    path = os.path.join(truth, "checked.jsonl") if cells is None else ""
     if os.path.exists(path):
         with open(path, encoding="utf-8") as fh:
             for line in fh:
                 c = json.loads(line)
                 checked[c["statement"], c["code"], c["base"]["sha256"], c["base"]["column"]] = c
+    if cells is None:
+        with open(os.path.join(truth, "cells.jsonl"), encoding="utf-8") as fh:
+            cells = [json.loads(line) for line in fh]
     sides = defaultdict(dict)
-    with open(os.path.join(truth, "cells.jsonl"), encoding="utf-8") as fh:
-        for line in fh:
-            c = json.loads(line)
-            k = checked.get((c["statement"], c["code"], c["base"]["sha256"], c["base"]["column"]))
-            for side in ("base", "later"):
-                s = c[side]
-                v, how = s["value"], "read"
-                if c["status"] == "agree":
-                    how = "true"
-                elif k and "truth" in k[side]:
-                    v, how = k[side]["truth"], "true"
-                elif c["status"] == "ambiguous":
-                    v = None
-                if v == "missing":
-                    # the other filing prints this line and this reading lacks it: unread, not zero
-                    v, how = None, "missing"
-                code = s["code"] if "code" in s else c["code"]
-                if code is None:            # a line the base's older form does not have
-                    continue
-                sides[s["sha256"], c["statement"], s["column"]][code] = (v, how)
+    for c in cells:
+        k = checked.get((c["statement"], c["code"], c["base"]["sha256"], c["base"]["column"]))
+        for side in ("base", "later"):
+            s = c[side]
+            v, how = s["value"], "read"
+            if c["status"] == "agree":
+                how = "true"
+            elif k and "truth" in k[side]:
+                v, how = k[side]["truth"], "true"
+            elif c["status"] == "ambiguous":
+                v = None
+            if v == "missing":
+                # the other filing prints this line and this reading lacks it: unread, not zero
+                v, how = None, "missing"
+            code = s["code"] if "code" in s else c["code"]
+            if code is None:            # a line the base's older form does not have
+                continue
+            if s.get("sha256") is None or s.get("column") is None:
+                continue
+            sides[s["sha256"], c["statement"], s["column"]][code] = (v, how)
     return sides
 
 
@@ -392,14 +398,14 @@ def no_room(rows: list[dict], code: str) -> bool:
                                                                b["code_box"][3] - b["code_box"][1]))
 
 
-def sides_of(set_path: str, drafts: str, truth: str):
+def sides_of(set_path: str, drafts: str, truth: str | None, cells: list[dict] | None = None):
     """(sha256, form, statement, column, code -> (value, "true" | "read"), codes next to a row
     read without its code, the filing is consolidated, codes whose cell a sum had a say in)
     per filing's side."""
     from fs_truth import cells_of, load, one   # the reading, for lines with no truth cell
     with open(set_path, encoding="utf-8") as fh:
         files = {f["sha256"]: f for f in map(json.loads, fh)}
-    sides = truth_sides(truth)
+    sides = truth_sides(truth, cells)
     forms, read = {}, {}
     for sha in {k[0] for k in sides}:
         st = load(drafts, files[sha])

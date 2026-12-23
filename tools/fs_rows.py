@@ -3,7 +3,8 @@
 Profile 2 (METHOD.md, "Financial statements"). A draft (tools/read_pdf.py) keeps each
 line's text, whether it is sure, and its box [x0, y0, x1, y1] on the 300 dpi page.
 
-- **Which statement** (FS1): the topmost title line in a page's top fifth names it (a
+- **Which statement** (FS1): the topmost title line in a page's top band names it (the band is a
+  fifth of the page's long side, as deep on a landscape page as on a portrait one; the title is a
   line in capitals holding the name, or one that starts with it; not the notes'):
   "BẢNG CÂN ĐỐI KẾ TOÁN" or, in the form used from 2026, "BÁO CÁO TÌNH HÌNH TÀI CHÍNH"
   starts B01; "KẾT QUẢ HOẠT ĐỘNG KINH DOANH" (or "… SẢN XUẤT KINH DOANH") B02; "LƯU
@@ -14,7 +15,10 @@ line's text, whether it is sure, and its box [x0, y0, x1, y1] on the 300 dpi pag
   past a portrait page's width. A page with
   the same title right after it ("(tiếp theo)"), or with no title but row codes,
   continues it; with fewer than 5 codes, only when they rise past the last code read
-  before, one stray number aside (the last totals, alone over the signatures). A numbered note naming a
+  before, one stray number aside (the last totals, alone over the signatures). An
+  untitled page whose codes start again (half or more no later than the last read:
+  starts_over) is another statement or the same one printed again, and does not say
+  which: it is left out, and warned of. A numbered note naming a
   statement (its items "ngoài bảng" / "ngoài báo cáo tình hình tài chính") is no title. A page with no title read but 8+ codes, nearly all 100 or more, is a
   balance sheet, if no statement came before it and it holds no prose (a letter
   explaining a restatement has codes too): only B01's codes run past 99, and B01
@@ -23,7 +27,10 @@ line's text, whether it is sure, and its box [x0, y0, x1, y1] on the 300 dpi pag
   one they name (untitled): 5+ codes nearly all 100 or more are B01's; nearly all under
   100, B02's or B03's by the codes only one of them prints. Codes under 100 after a
   balance sheet that name neither, or a form that the codes contradict, end the
-  statement before: the page is left out rather than filed under a guess. The form ("Mẫu số B 01 - DN") is kept when printed, often it is not;
+  statement before: the page is left out rather than filed under a guess. A titled page whose
+  codes say otherwise (a balance sheet's title over codes under 100, or another title over
+  codes nearly all 100 or more: code_range) is left out too, and warned of; so is a page
+  under the notes' heading whose codes are not the statement's it would go on with. The form ("Mẫu số B 01 - DN") is kept when printed, often it is not;
   printed with its digits unread ("Mẫu số B [?]-DN"), it is kept as read;
   the unit is one of VND / đồng, in nghìn, triệu or tỷ when so scaled, after "Đơn vị
   tính" or alone on a line over the columns.
@@ -61,13 +68,16 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # works under python -I too
 from sort_kinds import fold  # noqa: E402
+from fs_codes import form_of  # noqa: E402
+from fs_sums import sums_of  # noqa: E402
 
 TITLES = {"B01": r"bang can doi ke toan|bao cao tinh hinh tai chinh",
           "B02": r"ket \w{2,3} (?:hoat dong )?(?:san xuat )?kinh doanh|\w{3} \w{3} ket \w{2,3} hoat dong kinh d\w{1,3}nh",
-          "B03": r"luu chuy\w*n ti\w*n te"}       # "CHUYẾỄN": a misread vowel still folds near
+          "B03": r"luu chuy\w*n ti\w*n te|bao cao luu chuy\w*n ti\w*n\b"}   # "CHUYẾỄN": a misread vowel
+                                                # still folds near; "tệ" is left off by some filers
 NEAR_TITLES = {"B01": ["bang can doi ke toan", "bao cao tinh hinh tai chinh"],   # TITLES word by word,
                "B02": [f"ket qua {a}{b}kinh doanh" for a in ("", "hoat dong ") for b in ("", "san xuat ")],
-               "B03": ["luu chuyen tien te"]}                   # for a title read a letter off
+               "B03": ["luu chuyen tien te", "bao cao luu chuyen tien"]}   # for a title read a letter off
 NEW_FORM = r"bao cao tinh hinh tai chinh"   # the balance sheet's name in the form for 2026 on
 FORM_RE = re.compile(r"\bB\s*0\s*([123])\s*([a-z])?\s*[-–/]\s*(DN(?:\s*/\s*HN)?|CTCK|TCTD|[A-Z/]+)", re.I)
 FORM_SEEN = re.compile(r"\bm[aâẫ]u\s*(?:s\S\s*)?b\s*(?:\[\?\]|\d)\S*\s*[a-z]?\s*[-–/]\s*[A-Z/]+", re.I)  # digits unread
@@ -80,7 +90,8 @@ TRAIL_CODE_RE = re.compile(r"(\d{2,3})\s*[.,]")     # a code with a stop read af
 NOTE_RE = re.compile(r"(?:[IVX]{1,4}\.?\s?)?\d{1,2}(?:\.\d{1,2})*[a-z]?(?:\s*[,;&]\s*\d{1,2}(?:\.\d{1,2})*)*")
 NUM_RE = re.compile(r"\(?-?\s*\d{1,3}(?:[.,]\s?\d{3})+\s*\)?|\(?-?\s*\d{1,3}\s*\)?|-")
 PORTRAIT = (2480, 3508)   # an A4 page at 300 dpi
-TOP_SHARE = 0.2           # a statement's title is in the top part of its page
+TOP_SHARE = 0.2           # a statement's title is in the top part of its page (top_band)
+HEADER = r"^(?:ma so|chi tieu)\b"   # the table's header row: its top ends the title's search
 CENTRED = 0.15            # share of the page's width a centred title's middle is off its centre
 COL_GAP = 120             # px at 300 dpi between two columns' right edges
 MIN_COL = 3               # values a column needs on a page
@@ -134,25 +145,70 @@ def capitals(text: str) -> bool:
     return len(letters) >= 8 and sum(ch.isupper() for ch in letters) >= 0.8 * len(letters)
 
 
+def top_band(width: float, height: float) -> float:
+    """How far down a page its top reaches: TOP_SHARE of its long side. A landscape page's
+    header (company, address, form, title) is as tall as a portrait page's; a share of its
+    shorter height would end above the title."""
+    return TOP_SHARE * max(width, height)
+
+
+def table_top(lines: list[dict]) -> float | None:
+    """Where the page's table starts: its header row ("Chỉ tiêu", "Mã số") or its second
+    code, whichever is higher (one stray number above the table is not its start)."""
+    codes = sorted(ln["box"][1] for ln in lines if CODE_RE.fullmatch(ln["text"].strip()))
+    tops = [ln["box"][1] for ln in lines if re.match(HEADER, fold(ln["text"]))]
+    tops += codes[1:2]
+    return min(tops) if tops else None
+
+
 def title_of(lines: list[dict], height: float, width: float = PORTRAIT[0]) -> tuple[str, str] | None:
     """(statement, the title as folded) from the page's topmost title line.
 
     A line in ordinary case must also be centred: a table's row label can start with a
     statement's name ("Bảng cân đối kế toán hợp nhất", in a letter on a restatement).
     A title printed over two lines ("Báo cáo kết quả hoạt động" / "kinh doanh riêng") is
-    read as the line joined to the one right under it."""
-    top = sorted((ln for ln in lines if ln["box"][1] < TOP_SHARE * height), key=lambda ln: ln["box"][1])
+    read as the line joined to the one right under it.
+
+    The title is searched in the page's top band, and under it down to the table's start
+    (table_top): a tall header (company, address, form, a stamp) can push it lower. Under
+    the band a line must be in capitals and begin with the statement's name, so a heading
+    that only mentions it ("Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo lưu
+    chuyển tiền tệ"), or a sentence in a note that begins with it ("Báo cáo kết quả kinh
+    doanh bộ phận theo lĩnh vực…"), is not taken for it; nor is any line under the band
+    once the notes' heading has been passed: a note's own table can carry a statement's
+    name, or a heading over two lines end with it ("…trình bày trong Báo cáo" / "Kết quả
+    hoạt động kinh doanh").
+
+    A centred title is taken over one printed to a side: a running header in a corner can
+    name another statement than the page's own title under it."""
+    band = top_band(width, height)
+    start = table_top(lines)
+    bottom = max(band, start) if start is not None else band
+    top = sorted((ln for ln in lines if ln["box"][1] < bottom), key=lambda ln: ln["box"][1])
+    notes = False
+    aside = None                                    # the first title found off the centre
     for i, ln in enumerate(top):
+        low = ln["box"][1] >= band
+        if low and notes:
+            break
         for t, text, box in [(fold(ln["text"]), ln["text"], ln["box"]), *_joined(ln, top[i + 1:])]:
-            if re.search(r"thuyet minh|ngoai (?:bang|bao cao)", t):   # the notes, and their off-balance items
+            if re.search(r"thuyet minh|ngoai (?:bang|bao cao)|trinh bay trong", t):   # the notes, their
+                notes = True                                # off-balance items, what they add to a statement
                 break
+            centred = abs((box[0] + box[2]) / 2 - width / 2) < CENTRED * width
+            found = None
             for k, pat in TITLES.items():
-                if (re.search(pat, t) if capitals(text) else
-                        re.match(rf"(?:bao cao )?(?:{pat})", t) and abs((box[0] + box[2]) / 2 - width / 2) < CENTRED * width):
-                    return k, t
-            if capitals(text) and (k := near_title(t)):
-                return k, t
-    return None
+                begins = re.match(rf"(?:bao cao )?(?:{pat})", t)
+                if (begins and capitals(text) if low else
+                        re.search(pat, t) if capitals(text) else begins and centred):
+                    found = k, t
+                    break
+            if not found and capitals(text) and not low and (k := near_title(t)):
+                found = k, t
+            if found and centred:
+                return found
+            aside = aside or found
+    return aside
 
 
 def one_off(a: str, b: str) -> bool:
@@ -726,7 +782,40 @@ def restarts(before: list[dict], rows: list[dict]) -> bool:
     return bool(codes) and sum(c in seen for c in codes) >= REPEAT * len(codes)
 
 
-def untitled(lines: list[dict], height: float, before: str | None) -> str | None:
+def starts_over(before: list[dict], rows: list[dict], statement: str) -> bool:
+    """A page whose codes in the statement's range (B01's from 100, the others' below) go
+    back: half or more of them no later than the last code read before, three at least.
+
+    A statement's codes only rise, so a page that goes on with it holds later ones. Codes
+    that start again are a statement printed again or another one (a cash flow after an
+    income statement shares its small codes), and an untitled page does not say which."""
+    def mine(rs):
+        return [int(r["code"]) for r in rs if r["code"] and r["code"].isdigit()
+                and (int(r["code"]) >= 100) == (statement == "B01")]
+    seen, codes = mine(before), mine(rows)
+    return bool(seen) and len(codes) >= 3 and sum(c <= max(seen) for c in codes) >= REPEAT * len(codes)
+
+
+def code_range(lines: list[dict]) -> str | None:
+    """"B01" when a page's codes (the fullest column of them, MIN_CODES or more) are nearly
+    all 100 or more, "B02/B03" when nearly all are under 100, else None.
+
+    Only the range: a balance sheet's codes run from 100, the others' stay under it. Which
+    of B02 and B03 the small codes are, and the form printed at the top, are weaker: a
+    filer's form line can name another statement than its title and codes."""
+    cols = columns_of(spaced_amounts(lines))
+    if not cols:
+        return None
+    codes = [ln["text"].strip() for ln in code_column(lines, cols)]
+    codes = [c for c in codes if CODE_RE.fullmatch(c)]
+    if len(codes) < MIN_CODES:
+        return None
+    big = sum(int(c) >= 100 for c in codes)
+    return "B01" if big >= 0.8 * len(codes) else "B02/B03" if big <= 0.2 * len(codes) else None
+
+
+def untitled(lines: list[dict], height: float, before: str | None,
+             width: float = PORTRAIT[0]) -> str | None:
     """The statement an untitled page starts, by the form printed at its top and by its
     codes (the fullest column of them, MIN_CODES or more): B01 when nearly all are 100 or
     more; under 100, B02 or B03 by which of the codes only one of them prints it holds more.
@@ -736,7 +825,7 @@ def untitled(lines: list[dict], height: float, before: str | None) -> str | None
 
     Codes overrule a title missing or misread: the codes 01 to 70 of an income or cash flow
     statement cannot be a balance sheet's, nor its codes 100 to 440 theirs."""
-    top = " ".join(ln["text"] for ln in lines if ln["box"][1] < TOP_SHARE * height)
+    top = " ".join(ln["text"] for ln in lines if ln["box"][1] < top_band(width, height))
     m = FORM_RE.search(top)
     form = f"B0{m.group(1)}" if m else None
     cols = columns_of(spaced_amounts(lines))
@@ -802,9 +891,15 @@ def carried_columns(cols: list[float], before: list[float], statement: str, line
 
 
 def statements_of(draft: dict, pdf: str | None = None, told: dict | None = None,
-                  images: str | None = None) -> list[dict]:
+                  images: str | None = None, warnings: list | None = None) -> list[dict]:
     """The primary statements found in a draft, each with its pages, form, unit and rows.
     images: the draft's page images, whose sizes are the pages' (size_of).
+
+    A page whose heading and codes disagree is left out, not filed under either, and listed
+    in warnings, when given, as {"page", "title", "codes"} (code_range): a statement's
+    title over another's codes, or the notes' heading over codes that are not those of
+    the statement the page would go on with (a filer printed an income statement under
+    the notes' heading, right after the balance sheet; title "notes").
 
     With the draft's PDF, text-layer pages are placed from it (layer_lines); without, they
     have no boxes and are passed over. told (page -> statement), for building truth only:
@@ -830,10 +925,18 @@ def statements_of(draft: dict, pdf: str | None = None, told: dict | None = None,
         if (not kind and not out and codes >= 8 and sum(n >= 100 for n in nums) >= 0.8 * codes
                 and prose <= MAX_PROSE):
             kind, found = "B01", ("B01", "")        # an untitled page of balance-sheet codes
-        notes = notes or any(ln["box"][1] < TOP_SHARE * height and re.search(NOTES, fold(ln["text"]))
+        notes = notes or any(ln["box"][1] < top_band(width, height) and re.search(NOTES, fold(ln["text"]))
                              for ln in lines)
+        heads = kind if kind and found[1] and not notes else cur and notes and not kind and "notes"
+        if heads and not told and prose <= MAX_PROSE:
+            by = code_range(lines)
+            if by and (by == "B01") != ((kind or cur["statement"]) == "B01"):   # heading and codes disagree
+                if warnings is not None:
+                    warnings.append({"page": p["page"], "title": heads, "codes": by})
+                cur = None
+                continue
         if not kind and not notes and not told and prose <= MAX_PROSE:
-            by = untitled(lines, height, cur["statement"] if cur else None)
+            by = untitled(lines, height, cur["statement"] if cur else None, width)
             if by == "":                            # not the statement before; which, unknown
                 cur = None
                 continue
@@ -860,6 +963,11 @@ def statements_of(draft: dict, pdf: str | None = None, told: dict | None = None,
         lines = split_amounts(lines, cols)
         tilt = tilt_of(lines, cols)
         rows = rows_of(lines, cols, known, tilt)
+        if not fresh and not kind and not told and starts_over(cur["rows"], rows, cur["statement"]):
+            if warnings is not None:                # untitled, its codes start again: which statement, unknown
+                warnings.append({"page": p["page"], "title": "untitled", "codes": "start over"})
+            cur = None
+            continue
         if not fresh and restarts(cur["rows"], rows):    # the same statement printed again
             cur = begin(cur["statement"], found or (cur["statement"], cur["title"]), lines, height)
             out.append(cur)
@@ -888,7 +996,60 @@ def statements_of(draft: dict, pdf: str | None = None, told: dict | None = None,
     for s in out:
         if s["statement"] == "B02":
             older_numbering(s["rows"])
+        printed_twice(s["rows"])
+    form = form_of(out)
+    for s in out:
+        sums_fail(s, (form,) if form else ("2014", "2026"))
     return [s for s in out if s["rows"]]
+
+
+def sums_fail(s: dict, forms: tuple) -> None:
+    """A column whose printed sums mostly fail is left unsure, empty, in place: at least
+    three fail and at least twice as many fail as hold, on every form it may be printed on.
+
+    The sums are the page's own check on the reading. When most fail, figures have gone to
+    the wrong rows (a filer's code column a line off its figures) or from another column,
+    and which ones cannot be told; a figure that cannot be checked is not given as sure.
+    One or two failing sums are left alone: filers misprint a total now and then."""
+    if s["statement"] not in ("B01", "B02", "B03"):
+        return
+    rows = [r for r in s["rows"] if r.get("code")]
+    for k in range(max((len(r["values"]) for r in rows), default=0)):
+        values = {}
+        for r in rows:
+            v = r["values"][k] if k < len(r["values"]) else None
+            if v:
+                values.setdefault(r["code"], v["value"])
+        def bad(form):
+            res = [x[2] for x in sums_of(form, s["statement"], values)]
+            fails = res.count("fails")
+            return fails >= 3 and fails >= 2 * res.count("holds")
+        if all(bad(f) for f in forms):
+            s.setdefault("sums_fail", []).append(k)
+            for r in rows:
+                if k < len(r["values"]) and r["values"][k]:
+                    r["values"][k] = {**r["values"][k], "value": None, "sure": False}
+
+
+def printed_twice(rows: list[dict]) -> None:
+    """A code printed on two rows of one page whose sure values in a column differ: those
+    values are left unsure, empty, in place. Which row the code belongs to cannot be told
+    from the page (a filer's code column can run a line off its labels); a cell answered
+    twice, differently, is answered not at all. Rows that agree, or a sure value beside an
+    empty or unsure one, are kept."""
+    groups: dict[tuple, list[dict]] = {}
+    for r in rows:
+        if r.get("code"):
+            groups.setdefault((r["code"], r.get("page")), []).append(r)
+    for same in groups.values():
+        if len(same) < 2:
+            continue
+        for k in range(max(len(r["values"]) for r in same)):
+            held = [r for r in same if k < len(r["values"]) and r["values"][k]
+                    and r["values"][k].get("value") is not None]
+            if len({r["values"][k]["value"] for r in held}) > 1:
+                for r in held:
+                    r["values"][k] = {**r["values"][k], "value": None, "sure": False}
 
 
 OLDER_B02 = [   # (code as printed, the 2014 form's code, words its label holds, the code that
@@ -926,7 +1087,11 @@ def main():
         d = json.load(fh)
     pdf = sys.argv[2] if len(sys.argv) > 2 else os.path.join("cache", "pdfs", d["file"])
     pdf = pdf if os.path.exists(pdf) else None
-    found = statements_of(d, pdf, images=os.path.join(os.path.dirname(sys.argv[1]), "images"))
+    warned = []
+    found = statements_of(d, pdf, images=os.path.join(os.path.dirname(sys.argv[1]), "images"),
+                          warnings=warned)
+    for w in warned:
+        print(f"warning: page {w['page']} titled {w['title']}, its codes {w['codes']}'s: left out")
     for s in found:
         vals = [v for r in s["rows"] for v in r["values"] if v]
         print(s["statement"], s["form"], s["unit"], "pages", s["pages"], "rows", len(s["rows"]),

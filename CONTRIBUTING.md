@@ -30,8 +30,8 @@ section says how contributions will work once they open.
   random and fixed before the test (see METHOD.md), so a change that cannot be measured
   that way is unlikely to be taken.
 
-**Offering a patch grants ternlabs the right to use it** in this repository under the
-Apache License 2.0, and in ternlabs' other versions of the code, paid ones included. You
+**Offering a patch grants Tern Labs the right to use it** in this repository under the
+Apache License 2.0, and in Tern Labs' other versions of the code, paid ones included. You
 keep your copyright, and the published version stays under Apache-2.0. Say so in the
 issue if you do not agree, and the patch is not used.
 

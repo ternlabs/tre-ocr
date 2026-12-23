@@ -1,0 +1,101 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:schema:fs-read:1",
+ "title": "One financial statement PDF read for a caller with no person (tools/read.py)",
+ "description": "Version 1. A change that breaks a caller bumps the number in $id. measured: false with no statements is a refusal, a failure, or a file read as English; with statements, a file read on request (--unmeasured) despite a refusal.",
+ "type": "object",
+ "required": ["schema", "tool", "profile", "measured"],
+ "properties": {
+  "schema": {"const": "urn:schema:fs-read:1"},
+  "tool": {"type": "string", "description": "the tool's version"},
+  "profile": {"const": "statements"},
+  "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+  "measured": {"type": "boolean", "description": "false: refused, failed, read as English, or read with --unmeasured"},
+  "reason": {"type": "string", "description": "why not measured; a failure starts with \"failed: \""},
+  "notes": {"type": "array", "items": {"type": "string"}, "description": "what was measured and what was not"},
+  "form": {"enum": ["2014", "2026", null], "description": "the circular whose codes the statements use, from their codes; null: not told"},
+  "statements": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["statement", "title", "form_printed", "unit", "pages", "columns", "rows"],
+    "additionalProperties": false,
+    "properties": {
+     "statement": {"enum": ["B01", "B02", "B03"], "description": "balance sheet, income statement, cash flow"},
+     "title": {"type": ["string", "null"], "description": "the title as read"},
+     "form_printed": {"type": ["string", "null"], "description": "the form's name printed at the top (\"Mẫu số B 01 - DN\"), as read"},
+     "unit": {"type": ["string", "null"], "description": "the unit printed at the top, as read; null: not found"},
+     "pages": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+     "columns": {
+      "type": "array",
+      "description": "per page, the figure columns' headings, left to right; a row's values follow them",
+      "items": {
+       "type": "object",
+       "required": ["page", "headings"],
+       "additionalProperties": false,
+       "properties": {
+        "page": {"type": "integer", "minimum": 1},
+        "headings": {"type": "array", "items": {"type": "string"}}
+       }
+      }
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": ["code", "code_sure", "label", "note", "page", "values"],
+       "additionalProperties": false,
+       "properties": {
+        "code": {"type": ["string", "null"], "description": "the form's code for the row; null: none read"},
+        "code_sure": {"type": "boolean"},
+        "label": {"type": ["string", "null"]},
+        "note": {"type": ["string", "null"], "description": "the notes' reference printed on the row"},
+        "page": {"type": "integer", "minimum": 1},
+        "printed": {"type": "string", "description": "present when the filer printed another code than the form's: the code as printed; code is the form's"},
+        "values": {"type": "array", "items": {"$ref": "#/$defs/figure"}}
+       }
+      }
+     }
+    }
+   }
+  },
+  "left_out": {
+   "type": "array",
+   "description": "pages that look like a statement but were not filed under one",
+   "items": {
+    "type": "object",
+    "required": ["page", "why"],
+    "additionalProperties": false,
+    "properties": {
+     "page": {"type": "integer", "minimum": 1},
+     "why": {"type": "string"}
+    }
+   }
+  }
+ },
+ "additionalProperties": false,
+ "if": {"properties": {"measured": {"const": true}}},
+ "then": {"required": ["sha256", "notes", "form", "statements", "left_out"], "not": {"required": ["reason"]}},
+ "else": {"required": ["reason"]},
+ "dependentRequired": {"statements": ["form", "left_out", "notes", "sha256"]},
+ "$defs": {
+  "figure": {
+   "type": "object",
+   "required": ["value", "how"],
+   "additionalProperties": false,
+   "properties": {
+    "value": {"type": ["integer", "null"], "description": "in the statement's unit, with its sign; null: not given, final, no person checks it"},
+    "how": {"enum": [
+     "read",
+     "unsure",
+     "no figure found",
+     "looked at, no ink",
+     "its column's printed sums mostly fail"
+    ]}
+   },
+   "if": {"properties": {"how": {"const": "read"}}},
+   "then": {"properties": {"value": {"type": "integer"}}},
+   "else": {"properties": {"value": {"type": "null"}}}
+  }
+ }
+}

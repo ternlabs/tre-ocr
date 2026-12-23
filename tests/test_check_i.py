@@ -30,8 +30,19 @@ class Aligned(unittest.TestCase):
         self.assertEqual({i: x for i, x in by["50"].items()}, {0: [5], 1: [6], 3: [8]})
         self.assertEqual(by["01"][2], [3])
         self.assertEqual(where["50", 3], (2, [1285 + 12, 1885]))
-        self.assertEqual(where["50", 2], (2, [1300 + 12, 1600]))   # not found there: page 1's place
-        self.assertEqual(where["50", 0], (2, [985 - 420, 985]))
+        self.assertEqual(where["50", 2], (2, [1285 + 12, 1585]))   # not found there: page 1's place, moved
+        self.assertEqual(where["50", 0], (2, [985 - 300 + 12, 985]))   # column 1 as wide as column 2
+
+    def test_a_page_moved_right(self):
+        """Page 2's two columns sit a column's third to the right: both still found."""
+        from check_i import aligned
+        v = lambda n: {"value": n}                              # noqa: E731
+        s = {"columns": [{"page": 1, "x": [1709, 2025]}, {"page": 2, "x": [1792, 2132]}],
+             "rows": [{"code": "01", "page": 1, "values": [v(1), v(2)]},
+                      {"code": "50", "page": 2, "values": [v(5), v(6)]}]}
+        by, where = aligned(s)
+        self.assertEqual({i: x for i, x in by["50"].items()}, {0: [5], 1: [6]})
+        self.assertEqual(where["50", 1], (2, [1792 + 12, 2132]))
 
 
 class PagesOf(unittest.TestCase):
@@ -93,3 +104,17 @@ class Asked(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ToldStatement(unittest.TestCase):
+    def test_a_page_not_given_is_left_out(self):
+        from unittest import mock
+        import check_i
+        read = [{"statement": "B02", "pages": [6, 7, 8],
+                 "columns": [{"page": p, "x": [100, 200]} for p in (6, 7, 8)],
+                 "rows": [{"page": p, "code": "01"} for p in (6, 7, 8)]}]
+        with mock.patch.object(check_i, "load", return_value=read):
+            s = check_i.told_statement(type("A", (), {"drafts": ""}), {}, "B02", [6, 7])
+        self.assertEqual(s["pages"], [6, 7])
+        self.assertEqual({r["page"] for r in s["rows"]}, {6, 7})
+        self.assertEqual({c["page"] for c in s["columns"]}, {6, 7})

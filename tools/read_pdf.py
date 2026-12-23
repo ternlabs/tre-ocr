@@ -98,6 +98,10 @@ DASH = (80, 8, 6, 60, 6)                    # px: box at most this wide; bar at 
 COARSE_PPI = 90                             # a read page's image under this many pixels an inch is
                                             # coarse (coarse_pages): on sets H-J, the pages at 75 ppi
                                             # and under read 0-2% of lines sure, at 96 and up 75-84%
+PAPER = (12.0, 8.27)                        # in: an image placed with its short side over the first is on
+                                            # no paper a filing is printed on (A3's is 11.7): its pixels
+                                            # were stored as points, and its resolution is taken as if its
+                                            # short side were the second's, A4's (image_ppi)
 ENGLISH_MARKED = 0.40                       # under this share of marked syllables, a page is English
 ENGLISH_WORDS = 30                          # ... if it has words enough to tell
 NOTES = [
@@ -118,9 +122,16 @@ NOTES = [
 LOOK_NOTE = ("Second look (--look): a number left empty is read once more, a lone dash by its ink and "
              "anything else on its own crop by both readers under the same test; an amount read with "
              "marks stuck to it, beside a red stamp, is read once more with the red ink taken out, and "
-             "stands only as a whole amount. Measured on the statements of one set (H) only, the set "
-             "it was made on; not on disclosures.")
+             "stands only as a whole amount. A line with no ink at print's darkness is looked at again "
+             "for a dash printed faint, ruled lines taken out. Measured on the statements of one set (H) "
+             "only, the set it was made on, and the faint dash made on sets K and M after they were "
+             "scored; not on disclosures, never on a fresh test set.")
 OLD_LOOK_NOTES = (                          # a second look by an older rule: looked at again
+    "Second look (--look): a number left empty is read once more, a lone dash by its ink and "
+    "anything else on its own crop by both readers under the same test; an amount read with "
+    "marks stuck to it, beside a red stamp, is read once more with the red ink taken out, and "
+    "stands only as a whole amount. Measured on the statements of one set (H) only, the set "
+    "it was made on; not on disclosures.",
     "Second look (--look): a number left empty is read once more, a lone dash by its ink and "
     "anything else on its own crop by both readers under the same test. Measured on the "
     "statements of one set (H) only, the set it was made on; not on disclosures.",
@@ -132,12 +143,35 @@ CELL = (0.8, 30, 4)                         # a cell (cell_parts): this share of
                                             # before, px past the column's right edge, px around the code
 CELL_EDGE = 3                               # px: a part the cell's edge cuts, this thin, is not the cell's
 CELL_DUST = 4                               # px: ink with no side longer is dust
+RULE_HAIR = 2                               # px: ink joined to a rule, no thicker, is the rule's edge (ink)
 CELL_NOTE = ("Dash cells (--look): a statement cell the readers found nothing in, whose only ink is one "
              "short bar, on the code's line or on the line of a figure its row holds, followed across a "
-             "page scanned askew, is a dash, zero; ruled lines (also where they meet at a cell's corners), "
-             "dust, and figures other rows hold are not counted as its ink. Measured on the statements "
-             "of sets H to J, the sets it was made on; never on a test set.")
+             "page scanned askew, is a dash, zero; ruled lines (also where they meet at a cell's corners, "
+             "and a rule's gray edge), dust, and figures other rows hold are not counted as its ink. A "
+             "cell with no ink at a print's darkness is looked at again for a dash printed faint; a faint "
+             "bar on the course of a faint ruled line is not one. Measured on the statements of sets H to "
+             "J, the sets it was made on, the faint look made on set K and a rule's gray edge on set M, "
+             "each after the set was scored; never on a fresh test set.")
 OLD_CELL_NOTES = (                          # dash cells by an older rule or wording: looked at again
+    'Dash cells (--look): a statement cell the readers found nothing in, whose only ink is one '
+    "short bar, on the code's line or on the line of a figure its row holds, followed across a "
+    "page scanned askew, is a dash, zero; ruled lines (also where they meet at a cell's corners),"
+    ' dust, and figures other rows hold are not counted as its ink. A cell with no ink at a '
+    "print's darkness is looked at again for a dash printed faint; a faint bar on the course of a"
+    ' faint ruled line is not one. Measured on the statements of sets H to J, the sets it was '
+    'made on, and the faint look made on set K after it was scored; never on a fresh test set.',
+    "Dash cells (--look): a statement cell the readers found nothing in, whose only ink is one "
+    "short bar, on the code's line or on the line of a figure its row holds, followed across a "
+    "page scanned askew, is a dash, zero; ruled lines (also where they meet at a cell's corners), "
+    "dust, and figures other rows hold are not counted as its ink. A cell with no ink at a "
+    "print's darkness is looked at again for a dash printed faint. Measured on the statements "
+    "of sets H to J, the sets it was made on, and the faint look made on set K after it was "
+    "scored; never on a fresh test set.",
+    "Dash cells (--look): a statement cell the readers found nothing in, whose only ink is one "
+    "short bar, on the code's line or on the line of a figure its row holds, followed across a "
+    "page scanned askew, is a dash, zero; ruled lines (also where they meet at a cell's corners), "
+    "dust, and figures other rows hold are not counted as its ink. Measured on the statements "
+    "of sets H to J, the sets it was made on; never on a test set.",
     "Dash cells (--look): a statement cell the readers found nothing in, whose only ink is one "
     "short bar, on the code's line or on the line of a figure its row holds, followed across a "
     "page scanned askew, is a dash, zero; ruled lines (also where they meet at a cell's corners), "
@@ -165,7 +199,9 @@ BLANK_INK = 200                             # blank_cells: a pixel darker than t
 RULE = (121, 101, 5, 7)                     # px: ruled_lines: a dark run this long across, or down, is a
                                             # ruled line; first closed: its steps on a page scanned askew,
                                             # and gaps this long along it (a rule printed faint, broken)
-BLANK_RULE = (60, 2, 8)                     # px: a dark run this long across is a ruled line, taken out
+FAINT_RULE = 230                            # on_a_rule: a pixel darker than this, along a faint bar's
+                                            # rows, is the faint rule it may be a stretch of
+BLANK_RULE = (60, 2, 8)                   # px: a dark run this long across is a ruled line, taken out
                                             # with this much above and below it; a stroke down the band
                                             # and this far past both its ends is a ruled line too
 BLANK_NOTE = ("Blank cells (--look): a statement cell the readers found nothing in is looked at from the "
@@ -253,17 +289,24 @@ class Readers:
 
     def look_again(self, png: str, lines: list[dict], stamps_only: bool = False) -> list[dict]:
         """Each unsure line with a number left empty, or read as a dash, once more: a lone dash
-        by its ink, else its own crop read by both readers under the page's test. A line that
-        passes is sure, and says how ("look").
+        by its ink (one_dash, a faint one too), else its own crop read by both readers under
+        the page's test. A line that passes is sure, and says how ("look").
 
         An amount read with a few marks stuck to it ("(1.234.567)Ư"), sure or not, is looked
         at only beside a red stamp: its crop is read with the red ink taken out, and stands
         only when both readers make the same whole amount of it. A crop under a stamp is read
-        so for any line looked at. stamps_only: only lines under a stamp, for a draft looked
-        at by an older rule, whose other lines that look has had, and the code look after it
-        may have cut (a code put on its own line leaves the label's rest unread)."""
+        so for any line looked at. stamps_only: only lines under a stamp are read again, for a
+        draft looked at by an older rule, whose other lines that look has had, and the code look
+        after it may have cut (a code put on its own line leaves the label's rest unread); a
+        dash printed faint, which that look did not seek, is sought in every line by its ink."""
         img = Image.open(png).convert("RGB")
         gray = np.array(img.convert("L"))
+        made = []
+
+        def rules():                                   # the page's ruled lines, made once if needed
+            if not made:
+                made.append(ruled_lines(gray))
+            return made[0]
         out = []
         with tempfile.TemporaryDirectory() as tmp:
             crop = os.path.join(tmp, "line.png")
@@ -273,7 +316,7 @@ class Readers:
                 if not stuck and (ln["sure"] or not (BLANK in ln["text"] or dash) or not ln["box"]):
                     out.append(ln)
                     continue
-                if not stuck and not stamps_only and one_dash(gray, ln["box"]):
+                if not stuck and one_dash(gray, ln["box"], rules, faint_only=stamps_only):
                     out.append({**ln, "text": "-", "sure": True, "look": "dash"})
                     continue
                 if dash:                                       # a crop of a lone mark reads as nothing
@@ -488,19 +531,41 @@ def ruled_lines(gray: np.ndarray) -> np.ndarray:
     return out
 
 
+def on_a_rule(gray: np.ndarray, bar: list[int]) -> bool:
+    """A bar is a stretch of a ruled line: along its own rows (and one above and below), ink
+    darker than FAINT_RULE runs on from its ends, with gaps no longer than RULE[3] px, until
+    bar and runs together are RULE[0] px across. A rule printed faint is darker in patches,
+    and a patch alone can look like a dash; a dash has paper on both sides of it."""
+    x0, y0, x1, y1 = (int(v) for v in bar)
+    dark = (gray[max(0, y0 - 1):y1 + 1] < FAINT_RULE).any(axis=0)
+
+    def run(xs):
+        n = gap = 0
+        for x in xs:
+            if dark[x]:
+                n, gap = n + 1 + gap, 0
+            elif (gap := gap + 1) > RULE[3]:
+                break
+        return n
+    return run(range(x1, len(dark))) + (x1 - x0) + run(range(x0 - 1, -1, -1)) >= RULE[0]
+
+
 def ink(gray: np.ndarray, x0: int, y0: int, x1: int, y1: int,
-        ruled: np.ndarray | None = None) -> list[list[int]] | None:
+        ruled: np.ndarray | None = None, level: int = 128) -> list[list[int]] | None:
     """The boxes [x0, y0, x1, y1] of the ink parts in a region, specks out; None off the page.
+    Ink is a pixel darker than level.
     With ruled (the page's ruled_lines), a part that is ruled lines alone is left out: rules
     meeting at a table's corner join into one part the size of the cell. A part joined to a
     rule with more ink than dust besides (a tick, a stub past a corner, a digit touching it)
-    is kept whole, as Ruled: what it is cannot be told apart from the rule."""
+    is kept whole, as Ruled: what it is cannot be told apart from the rule. A hairline no
+    thicker than RULE_HAIR beside the rule is the rule's own edge, not ink besides: a scanned
+    rule's gray edge, taken at a light level, runs past the mask."""
     from scipy import ndimage
     x0, y0 = max(0, int(x0)), max(0, int(y0))
     a = gray[y0:int(y1), x0:int(x1)]
     if not a.size:
         return None
-    lab, _ = ndimage.label(a < 128)
+    lab, _ = ndimage.label(a < level)
     boxes = []
     for n, s in enumerate(ndimage.find_objects(lab), 1):
         b = [x0 + s[1].start, y0 + s[0].start, x0 + s[1].stop, y0 + s[0].stop]
@@ -512,6 +577,7 @@ def ink(gray: np.ndarray, x0: int, y0: int, x1: int, y1: int,
             if (part & on).any():
                 rest, _ = ndimage.label(part & ~on)
                 if not any(max(r[0].stop - r[0].start, r[1].stop - r[1].start) > CELL_DUST
+                           and min(r[0].stop - r[0].start, r[1].stop - r[1].start) > RULE_HAIR
                            for r in ndimage.find_objects(rest)):
                     continue                     # ruled lines alone
                 b = Ruled(b)
@@ -527,19 +593,32 @@ def a_dash(parts: list[list[int]] | None) -> list[int] | None:
     return parts[0] if 2 <= h <= DASH[1] and DASH[2] <= w <= DASH[3] and w >= 1.8 * h else None
 
 
-def one_dash(gray: np.ndarray, box: list[int]) -> bool:
-    """The ink in a narrow box is one short horizontal bar: a dash, printed for zero."""
+def one_dash(gray: np.ndarray, box: list[int], ruled=None, faint_only: bool = False) -> bool:
+    """The ink in a narrow box is one short horizontal bar: a dash, printed for zero.
+
+    A box with no ink at all at print's level is looked at once more at BLANK_INK's, as
+    dash_cells looks at an empty cell: a dash printed faint is one bar there. Ruled lines
+    are taken out first (ruled: the page's mask, or a function that makes it), and a bar
+    on a faint rule's course (on_a_rule) is a patch of the rule, not a dash. faint_only:
+    that second look alone, for a line the first has been given before."""
     x0, y0, x1, y1 = (int(v) for v in box)
     if x1 - x0 > DASH[0]:
         return False
     p = DASH[4]
-    return a_dash(ink(gray, x0 - p, y0 - p, x1 + p, y1 + p)) is not None
+    parts = ink(gray, x0 - p, y0 - p, x1 + p, y1 + p)
+    if parts != [] or ruled is None:
+        return not faint_only and a_dash(parts) is not None
+    mask = ruled() if callable(ruled) else ruled
+    bar = a_dash(ink(gray, x0 - p, y0 - p, x1 + p, y1 + p, ruled=mask, level=BLANK_INK))
+    return bar is not None and not on_a_rule(gray, bar)
 
 
 def cell_parts(gray: np.ndarray, rows: list[dict], k: int, xs: list[float], i: int,
                reach: bool = True, band: tuple[float, float] | None = None,
-               shift: float = 0.0, ruled: np.ndarray | None = None) -> list[list[int]] | None:
-    """The ink in row k's cell in column i, rules out (None off the page).
+               shift: float = 0.0, ruled: np.ndarray | None = None,
+               level: int = 128) -> list[list[int]] | None:
+    """The ink in row k's cell in column i, rules out (None off the page); ink as ink() takes
+    it at level.
 
     The cell is the code's box widened by CELL[2], and from CELL[1] past the column's right
     edge leftward over CELL[0] of the gap to the column before (the first column takes the
@@ -568,7 +647,7 @@ def cell_parts(gray: np.ndarray, rows: list[dict], k: int, xs: list[float], i: i
     top, bottom = max(int(y0), 0), min(int(y1), gray.shape[0])   # the edges ink() cut at
     tall = 0.9 * (bottom - top)
     parts = ink(gray, xs[i] - CELL[0] * gap, y0, xs[i] + CELL[1], y1,
-                ruled=ruled_lines(gray) if ruled is None else ruled)
+                ruled=ruled_lines(gray) if ruled is None else ruled, level=level)
     if parts is None:
         return None
     held = [v["box"] for o in rows if o is not r and o["page"] == r["page"]
@@ -639,7 +718,11 @@ def image_ppi(path: str) -> dict[int, int]:
     layered scan: a coarse colour background under a fine black-and-white mask with the text.
     Where pdfimages fails, the resolution is unknown: nothing is returned for the pages it
     did not list, and they are not marked coarse (the read goes on). Inline images are passed
-    over: small marks drawn in the page's content, not a scan of it."""
+    over: small marks drawn in the page's content, not a scan of it.
+
+    An image placed larger than any paper (PAPER: a scan of A4 at 200 dpi whose 1,653 pixels
+    across were stored as 1,653 points, 23 inches) is judged by its pixels across A4's short
+    side, not by the size it is placed at."""
     try:
         imgs = image_list(path, kinds=("image", "mask", "smask", "stencil"))
     except OSError:                         # pdfimages not there to run
@@ -647,8 +730,10 @@ def image_ppi(path: str) -> dict[int, int]:
     placed: dict[int, list[tuple[float, int]]] = {}
     for im in imgs:
         if im["xppi"] and im["yppi"] and not im["inline"]:
-            placed.setdefault(im["page"], []).append(((im["w"] / im["xppi"]) * (im["h"] / im["yppi"]),
-                                                      min(im["xppi"], im["yppi"])))
+            wide, high = im["w"] / im["xppi"], im["h"] / im["yppi"]
+            ppi = (round(min(im["w"], im["h"]) / PAPER[1]) if min(wide, high) > PAPER[0]
+                   else min(im["xppi"], im["yppi"]))
+            placed.setdefault(im["page"], []).append((wide * high, ppi))
     return {page: max(ppi for area, ppi in imgs if area >= 0.5 * max(a for a, _ in imgs))
             for page, imgs in placed.items()}
 
@@ -672,7 +757,13 @@ def dash_cells(pages: list[dict], images: str) -> int:
     lines above, where the cell reaches up, does not when the code's own line holds the dash.
     Last, the line of a figure the row holds in another column (row_lines): that line is the
     row's, so a dash there in this column is its zero. Looked at again until no more are
-    found: a dash found is a figure the row below may reach up to."""
+    found: a dash found is a figure the row below may reach up to.
+
+    A cell with no ink at all at print's level is looked at once more at BLANK_INK's: a dash
+    printed faint (a lighter column, a worn ribbon) breaks into specks, or vanishes, at
+    print's level, and is one bar at the lighter one. Only a cell empty at print's level: a
+    cell holding darker ink that is not a dash stays empty. A faint bar on a faint ruled
+    line's course (on_a_rule) is a patch of the rule, not a dash."""
     by_page = looked_at(pages)
     grays, added, more = {}, 0, True
     while more:
@@ -695,13 +786,20 @@ def dash_cells(pages: list[dict], images: str) -> int:
                 for i in range(len(xs)):
                     if i < len(r["values"]) and r["values"][i]:
                         continue
-                    # the code's own line alone holding one dash decides: a figure printed on
-                    # a wrapped label's first line leaves that line empty, never a dash under it
-                    bar = (a_dash(cell_parts(g, rows, k, xs, i, reach=False, shift=sh[i], ruled=ruled))
-                           or a_dash(cell_parts(g, rows, k, xs, i, shift=sh[i], ruled=ruled))
-                           or next((b for band in row_lines(r, xs[i] - 100, t)
-                                    if (b := a_dash(cell_parts(g, rows, k, xs, i, band=band, ruled=ruled)))),
-                                   None))
+                    def dash_at(level):
+                        # the code's own line alone holding one dash decides: a figure printed on
+                        # a wrapped label's first line leaves that line empty, never a dash under it
+                        return (a_dash(cell_parts(g, rows, k, xs, i, reach=False, shift=sh[i], ruled=ruled,
+                                                  level=level))
+                                or a_dash(cell_parts(g, rows, k, xs, i, shift=sh[i], ruled=ruled, level=level))
+                                or next((b for band in row_lines(r, xs[i] - 100, t)
+                                         if (b := a_dash(cell_parts(g, rows, k, xs, i, band=band, ruled=ruled,
+                                                                    level=level)))), None))
+                    bar = dash_at(128)
+                    if bar is None and cell_parts(g, rows, k, xs, i, shift=sh[i], ruled=ruled) == []:
+                        bar = dash_at(BLANK_INK)
+                        if bar is not None and on_a_rule(g, bar):
+                            bar = None
                     if bar and not any(ln.get("box") == bar for ln in p["lines"]):
                         p["lines"].append({"text": "-", "box": bar, "sure": True, "look": "dash cell"})
                         more += 1
@@ -1038,6 +1136,48 @@ def check(set_path: str, run_path: str, readers: Readers, cache: str, images: st
     return 1 if differ else 0
 
 
+def look_again(d: dict, images: str, pdf: str | None, readers) -> None:
+    """A statement draft's second looks, in place, as a set's drafts were given them. Coarse
+    pages come first, since the looks pass them over; then unsure numbers, codes, dash
+    cells, blank cells and printed sums. Each look is noted in d["notes"]; a look noted
+    already is not done again."""
+    if COARSE_NOTE not in d["notes"] and pdf and os.path.exists(pdf) and coarse_pages(pdf, d["pages"]):
+        d["notes"].append(COARSE_NOTE)
+    if LOOK_NOTE not in d["notes"]:
+        old = [n for n in d["notes"] if n in OLD_LOOK_NOTES]   # a look by an older rule
+        again(d["pages"], images, readers, stamps_only=bool(old))
+        if old:
+            d["notes"][d["notes"].index(old[0])] = LOOK_NOTE
+            d["notes"] = [n for n in d["notes"] if n not in OLD_LOOK_NOTES]
+        else:
+            d["notes"].append(LOOK_NOTE)
+    new_codes = 0
+    if CODE_NOTE not in d["notes"]:
+        d["notes"] = [n for n in d["notes"] if n not in OLD_CODE_NOTES]   # a code look by an older rule
+        new_codes = code_look(d["pages"], images, readers)
+        d["notes"].insert(d["notes"].index(CELL_NOTE) if CELL_NOTE in d["notes"] else len(d["notes"]),
+                          CODE_NOTE)
+    older = [n for n in d["notes"] if n in OLD_CELL_NOTES]
+    if CELL_NOTE not in d["notes"] or new_codes:   # after the codes: it fills what they left empty
+        if older:                                  # an older rule's dashes go; this one looks afresh
+            for p in d["pages"]:
+                if p.get("lines"):
+                    p["lines"] = [ln for ln in p["lines"] if ln.get("look") != "dash cell"]
+        dash_cells(d["pages"], images)
+        if older:
+            d["notes"][d["notes"].index(older[0])] = CELL_NOTE
+            d["notes"] = [n for n in d["notes"] if n not in OLD_CELL_NOTES]
+        elif CELL_NOTE not in d["notes"]:
+            d["notes"].append(CELL_NOTE)
+    blank_cells(d["pages"], images)                # afresh: it follows whatever the looks left empty
+    if BLANK_NOTE not in d["notes"]:
+        d["notes"].append(BLANK_NOTE)
+    if sum_look(d["pages"], images, readers):      # what it keeps may move a row's figures
+        blank_cells(d["pages"], images)
+    if SUM_NOTE not in d["notes"]:
+        d["notes"].append(SUM_NOTE)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("pdfs", nargs="*")
@@ -1059,42 +1199,7 @@ def main():
             with open(path, encoding="utf-8") as fh:
                 d = json.load(fh)
             images = os.path.join(os.path.dirname(path), "images")
-            pdf = os.path.join(a.cache, d["file"])          # first: the looks pass coarse pages over
-            if COARSE_NOTE not in d["notes"] and os.path.exists(pdf) and coarse_pages(pdf, d["pages"]):
-                d["notes"].append(COARSE_NOTE)
-            if LOOK_NOTE not in d["notes"]:
-                old = [n for n in d["notes"] if n in OLD_LOOK_NOTES]   # a look by an older rule
-                again(d["pages"], images, readers, stamps_only=bool(old))
-                if old:
-                    d["notes"][d["notes"].index(old[0])] = LOOK_NOTE
-                    d["notes"] = [n for n in d["notes"] if n not in OLD_LOOK_NOTES]
-                else:
-                    d["notes"].append(LOOK_NOTE)
-            new_codes = 0
-            if CODE_NOTE not in d["notes"]:
-                d["notes"] = [n for n in d["notes"] if n not in OLD_CODE_NOTES]   # a code look by an older rule
-                new_codes = code_look(d["pages"], images, readers)
-                d["notes"].insert(d["notes"].index(CELL_NOTE) if CELL_NOTE in d["notes"] else len(d["notes"]),
-                                  CODE_NOTE)
-            older = [n for n in d["notes"] if n in OLD_CELL_NOTES]
-            if CELL_NOTE not in d["notes"] or new_codes:   # after the codes: it fills what they left empty
-                if older:                                  # an older rule's dashes go; this one looks afresh
-                    for p in d["pages"]:
-                        if p.get("lines"):
-                            p["lines"] = [ln for ln in p["lines"] if ln.get("look") != "dash cell"]
-                dash_cells(d["pages"], images)
-                if older:
-                    d["notes"][d["notes"].index(older[0])] = CELL_NOTE
-                    d["notes"] = [n for n in d["notes"] if n not in OLD_CELL_NOTES]
-                elif CELL_NOTE not in d["notes"]:
-                    d["notes"].append(CELL_NOTE)
-            blank_cells(d["pages"], images)                # afresh: it follows whatever the looks left empty
-            if BLANK_NOTE not in d["notes"]:
-                d["notes"].append(BLANK_NOTE)
-            if sum_look(d["pages"], images, readers):      # what it keeps may move a row's figures
-                blank_cells(d["pages"], images)
-            if SUM_NOTE not in d["notes"]:
-                d["notes"].append(SUM_NOTE)
+            look_again(d, images, os.path.join(a.cache, d["file"]), readers)
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump(d, fh, ensure_ascii=False, indent=1)
             print(os.path.basename(path), sum(ln.get("look") is not None for p in d["pages"] for ln in p.get("lines", [])))

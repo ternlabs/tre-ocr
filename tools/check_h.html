@@ -150,7 +150,7 @@ async function answer(a) {
   const it = items[at];
   let raw = $("value").value.trim();
   raw = raw.replace(/^([(\-]?)(\d{4,})(\)?)$/, (m, o, d, c) => o + grouped(d) + c);  // bare digits: add the dots
-  const value = a === "typed" && raw ? (neg && !/^[(\-]/.test(raw) ? `(${raw})` : raw) : "";
+  const value = a === "typed" && raw ? (!neg ? raw.replace(/^\((.*)\)$/, "$1").replace(/^-\s*/, "") : /^[(\-]/.test(raw) ? raw : `(${raw})`) : "";
   if (a === "typed" && !value) { $("err").textContent = "Type the figure, or pick another answer."; return; }
   const r = await fetch("api/answer", {method: "POST", headers: {"Content-Type": "application/json"},
                                         body: JSON.stringify({id: it.id, answer: a, value})});
@@ -162,7 +162,10 @@ async function answer(a) {
 
 document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => answer(b.dataset.a));
 $("value").addEventListener("input", onType);
-$("neg").onclick = () => setNeg(!neg);
+$("neg").onclick = () => {                      // the button decides the sign: off takes it away
+  setNeg(!neg);
+  if (!neg) $("value").value = $("value").value.trim().replace(/^\((.*)\)$/, "$1").replace(/^-\s*/, "");
+};
 $("imgbox").onclick = () => $("imgbox").classList.toggle("zoom");
 $("prev").onclick = () => { if (at > 0) { at--; show(); } };
 $("next").onclick = () => { if (at < items.length - 1) { at++; show(); } };

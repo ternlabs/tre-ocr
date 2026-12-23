@@ -21,9 +21,25 @@ never sees a reading.
            - type: both sides of every "differ" and "ambiguous" cell, the empty side of
              every "unsure" one, the read side of every "one side" one;
            - check: CHECK "agree" cells drawn with a fixed seed, one side each;
+           - not asked: a side a printed sum settles (tools/fs_settle.py), save AUDIT
+             of them drawn with a fixed seed and typed as an audit;
            - and, for the statements not matched, the same by the columns the person
              gave: where both filings print it, its cells compared as fs_truth does;
              where one does, every coded row of that one, typed.
+
+A fourth round, fix, re-asks cells whose crop pointed at the wrong line: a statement
+whose filer keys its lines by note numbers (read as codes), or one read on a page that is
+not its own. It is built from fix-lines.jsonl in the --work folder, one line per (filing,
+statement, code as the cell's side has it): {"sha256", "statement", "code", "page",
+"box": [x0, y0, x1, y1] of the form's line of that code on the page, or null where the
+page prints no such line, "bands": {column: [left, right]}}. Each side so named is typed
+again from a crop outlined at box, and one with no box is taken as printing nothing.
+Sides not named keep the type round's answer.
+
+A fifth round, settled, is needed only when the audit finds more than AUDIT_MISSES of
+the sides a sum settled typed otherwise: then every side a sum settled is typed, and
+--finish takes those answers instead of the sums'. Otherwise a settled side's truth is
+the sum's figure, marked "settled" in checked.jsonl so the score tells it from a typed one.
 
 Items are made once per round and kept, under random ids, in the --work folder
 (gitignored); answers beside them. --finish (after the type round) writes checked.jsonl
@@ -39,6 +55,8 @@ Usage:
   .venv-paddle/bin/python -I tools/check_i.py --overlay
   .venv/bin/python -I tools/check_i.py --round columns --open
   .venv/bin/python -I tools/check_i.py --round type --open
+  .venv/bin/python -I tools/check_i.py --round fix --open      (only when fix-lines.jsonl exists)
+  .venv/bin/python -I tools/check_i.py --round settled --open  (only when --finish asks for it)
   .venv/bin/python -I tools/check_i.py --finish
 """
 import argparse
@@ -56,14 +74,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # works under python -I too
-from check_h import ANSWERS, PAD, Pages, crop, given, printed_sign  # noqa: E402
+from check_h import ANSWERS, PAD, Pages, crop, given, outlined, printed_sign  # noqa: E402
 from fs_codes import form_of, old_of  # noqa: E402
 from fs_rows import value_of  # noqa: E402
+from fs_settle import key_of, settle  # noqa: E402
 from fs_truth import REPEATED, best_of, carried, doubted, load, one, status  # noqa: E402
 from records import read_jsonl, write_jsonl  # noqa: E402
 
 CHECK = 100
 SEED = 12
+AUDIT = 100                                     # sides a sum settled, typed all the same
+AUDIT_SEED = 13
+AUDIT_MISSES = 1                                # more wrong than this: every settled side is typed
 WORK = None                                     # the --work folder, set in main()
 NAMES = {"B01": "balance sheet", "B02": "income statement", "B03": "cash flow statement"}
 FIELDS = ("period", "to date")      # the base period alone; the year to date up to its end
@@ -165,7 +187,11 @@ def build_where(a, files) -> list[dict]:
 def told_statement(a, f: dict, kind: str, pages: list[int]) -> dict | None:
     """The statement on the pages the person gave, read as told."""
     ss = load(a.drafts, f, {p: kind for p in pages})
-    return next((s for s in ss if s["statement"] == kind and s["pages"][0] in pages), None)
+    s = next((s for s in ss if s["statement"] == kind and s["pages"][0] in pages), None)
+    if s is None:
+        return None
+    keep = lambda xs: [x for x in xs if x["page"] in pages]   # a page not given belongs to no statement here
+    return {**s, "pages": [p for p in s["pages"] if p in pages], "columns": keep(s["columns"]), "rows": keep(s["rows"])}
 
 
 def told_pages(a) -> dict:
@@ -212,6 +238,22 @@ def build_columns(a, files) -> list[dict]:
     return items
 
 
+def shift(first: list, xs: list, near: float) -> float:
+    """How far a page's columns sit from the first page's, the page moved as a whole: the
+    offset that brings the most columns within near of one, the smallest such offset."""
+    best = (0, 0.0)
+    for d in sorted({x - f for x in xs for f in first}, key=abs):
+        n = sum(min(abs(f - (x - d)) for f in first) <= near for x in xs)
+        if n > best[0]:
+            best = (n, d)
+    return best[1]
+
+
+def wide(xs: list) -> float:
+    """The first column's width, taken as the second's: a page's scale is not fixed."""
+    return xs[1] - xs[0] if len(xs) > 1 else 420
+
+
 def aligned(s: dict) -> tuple[dict, dict]:
     """A told statement's cells by the columns of its first page, each page's columns
     taken by place, not order (a later page may show fewer, as reader found them): (code
@@ -224,19 +266,20 @@ def aligned(s: dict) -> tuple[dict, dict]:
         if not r["code"]:
             continue
         xs = cols[r["page"]]
+        d = shift(first, xs, near)
         at = {}
         for k, x in enumerate(xs):
-            i = min(range(len(first)), key=lambda i: abs(first[i] - x))
-            if abs(first[i] - x) <= near:
+            i = min(range(len(first)), key=lambda i: abs(first[i] - (x - d)))
+            if abs(first[i] - (x - d)) <= near and i not in at:
                 at[i] = k
                 if k < len(r["values"]) and r["values"][k]:
                     by[r["code"]][i].append(r["values"][k]["value"])
         for i in range(len(first)):
             if i in at:
                 k = at[i]
-                right, left = xs[k], (xs[k - 1] + PAD if k else xs[k] - 420)
-            else:                               # no column found here: the first page's place
-                right, left = first[i], (first[i - 1] + PAD if i else first[i] - 420)
+                right, left = xs[k], (xs[k - 1] + PAD if k else xs[k] - wide(xs) + PAD)
+            else:                               # no column found here: the first page's place, moved as the page is
+                right, left = first[i] + d, (first[i - 1] + d + PAD if i else first[i] + d - wide(first) + PAD)
             where.setdefault((r["code"], i), (r["page"], [left, right]))
     return by, where
 
@@ -285,12 +328,20 @@ def told_cells(a, files) -> list[dict]:
     return out
 
 
+def cells_numbered(a) -> dict:
+    """The cells by number, as the type round numbered them (matched, then told)."""
+    cells = ([{**c, "told": False} for c in read_jsonl(os.path.join(a.truth, "cells.jsonl"))]
+             + read_jsonl(os.path.join(a.truth, "cells-told.jsonl")))
+    return {n: {**c, "cell": n} for n, c in enumerate(cells)}
+
+
 def build_type(a, files) -> list[dict]:
     cells = [{**c, "told": False} for c in read_jsonl(os.path.join(a.truth, "cells.jsonl"))]
     told = told_cells(a, files)
     write_jsonl(os.path.join(a.truth, "cells-told.jsonl"), told)
     cells += told
-    items = []
+    summed = settle(a.set, a.drafts, cells)
+    items, by_sum = [], []
     for n, c in enumerate(cells):
         c["cell"] = n
         st = c["status"]
@@ -302,23 +353,90 @@ def build_type(a, files) -> list[dict]:
             sides = tuple(s for s in ("base", "later") if c[s].get("column") is not None
                           and c[s]["page"] is not None)[:1]
         kind = "sign" if st == "sign differs" else "type"
-        items += [{"kind": kind, "cell": n, "side": s, "c": c} for s in sides if c[s]["page"] is not None]
+        for s in sides:
+            if c[s]["page"] is None:
+                continue
+            if key_of(c, s) in summed:
+                by_sum.append({"cell": n, "side": s, "value": summed[key_of(c, s)]})
+            else:
+                items.append({"kind": kind, "cell": n, "side": s, "c": c})
+    write_jsonl(os.path.join(WORK, "settled.jsonl"), by_sum)
     agreed = [c for c in cells if c["status"] == "agree"]
     rnd = random.Random(SEED)
     for c in rnd.sample(agreed, min(CHECK, len(agreed))):
         items.append({"kind": "type", "check": True, "cell": c["cell"], "side": rnd.choice(("base", "later")), "c": c})
+    for x in random.Random(AUDIT_SEED).sample(by_sum, min(AUDIT, len(by_sum))):
+        items.append({"kind": "type", "audit": True, "cell": x["cell"], "side": x["side"], "c": cells[x["cell"]]})
     rnd.shuffle(items)
+    print(f"settled by a sum: {len(by_sum)} sides, not asked; {min(AUDIT, len(by_sum))} of them audited")
+    return items
+
+
+def build_settled(a, files) -> list[dict]:
+    """Every side a sum settled and the type round did not audit, typed: the audit found
+    more than AUDIT_MISSES wrong."""
+    items = read_jsonl(path(a, "type", "items"))
+    cells = {it["cell"]: it["c"] for it in items}
+    cells.update(cells_numbered(a))
+    audited = {(it["cell"], it["side"]) for it in items if it.get("audit")}
+    out = [{"kind": "type", "settled": True, "cell": x["cell"], "side": x["side"], "c": cells[x["cell"]]}
+           for x in read_jsonl(os.path.join(WORK, "settled.jsonl")) if (x["cell"], x["side"]) not in audited]
+    random.Random(AUDIT_SEED).shuffle(out)
+    return out
+
+
+def fix_lines(a) -> dict:
+    """(sha256 prefix, statement, code) -> the fix spec's line; {} when there is none."""
+    p = os.path.join(WORK, "fix-lines.jsonl")
+    return {(x["sha256"], x["statement"], x["code"]): x for x in read_jsonl(p)} if os.path.exists(p) else {}
+
+
+def fixed_sides(a):
+    """Each cell side the fix spec names: (cell number, side, cell, spec line), the cells
+    numbered as the type round numbered them."""
+    spec = fix_lines(a)
+    for n, c in cells_numbered(a).items():
+        for side in ("base", "later"):
+            s = c[side]
+            code = s["code"] if "code" in s else c["code"]     # None: the old form has no such line
+            for (sha, kind, k), x in spec.items():
+                if s.get("sha256", "").startswith(sha) and kind == c["statement"] and k == code:
+                    yield n, side, c, x
+
+
+def build_fix(a, files) -> list[dict]:
+    if not fix_lines(a):
+        sys.exit(f"no {os.path.join(WORK, 'fix-lines.jsonl')}")
+    items = []
+    for n, side, c, x in fixed_sides(a):
+        col = c[side].get("column")
+        if x["box"] is None or col is None:
+            continue
+        items.append({"kind": "type", "fix": True, "cell": n, "side": side, "c": c,
+                      "at": {"page": x["page"], "box": x["box"], "band": x["bands"][str(col)]}})
+    random.Random(SEED).shuffle(items)
     return items
 
 
 def build(a, files) -> list[dict]:
     p = path(a, a.round, "items")
+    if a.round == "fix" and os.path.exists(p):      # lines added to the spec later: their items added
+        items = read_jsonl(p)
+        have = {(it["cell"], it["side"]) for it in items}
+        new = [it for it in build_fix(a, files) if (it["cell"], it["side"]) not in have]
+        if new:
+            for it in new:
+                it["id"] = secrets.token_hex(4)
+            write_jsonl(p, items + new)
+            print(f"round fix: {len(new)} items added")
+        return items + new
     if os.path.exists(p):
         items, known = read_jsonl(p), {f["sha256"] for f in files}
         if any((it["c"]["base"] if "c" in it else it)["sha256"] not in known for it in items):
             sys.exit(f"{p} was made for another set than {a.set}")
         return items
-    items = {"where": build_where, "columns": build_columns, "type": build_type}[a.round](a, files)
+    items = {"where": build_where, "columns": build_columns, "type": build_type,
+             "fix": build_fix, "settled": build_settled}[a.round](a, files)
     for it in items:
         it["id"] = secrets.token_hex(4)
     write_jsonl(p, items)
@@ -387,8 +505,9 @@ def numbered(pages: Pages, it: dict):
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 90)
     except OSError:
         font = ImageFont.load_default()
+    first = xs[1] - xs[0] if len(xs) > 1 else 420 * im.width / 2480   # column 1: as wide as column 2
     for k, x in enumerate(xs):
-        left = xs[k - 1] + 12 if k else x - 420
+        left = xs[k - 1] + 12 if k else x - first + 12
         draw.rectangle((left, 0, x + 12, im.height - 1), outline=(0, 102, 255), width=5)
         draw.text((left + 20, 20), str(k + 1), fill=(0, 102, 255), font=font)
     return im
@@ -398,6 +517,9 @@ def picture(pages: Pages, told: Pages, it: dict):
     if it["kind"] == "columns":
         return numbered(pages, it)
     c = it["c"]
+    if it.get("at"):
+        at = it["at"]
+        return outlined(pages.image(c[it["side"]]["sha256"], at["page"]), at["box"], at["band"])
     if c["told"]:
         return crop(told, c, it["side"], c["statement"], band=c[it["side"]]["band"])
     return crop(pages, c, it["side"], c["statement"])
@@ -410,9 +532,9 @@ def shown(it: dict) -> dict:
         out.update({"side": it["side"], "ask": it["ask"], "pages": it["pages"],
                     "balance": out["statement"] == "B01"})
     if it["kind"] == "columns":
-        out["k"] = it["k"]
+        out.update({"k": it["k"], "page": it["page"]})    # the numbered page, to open the PDF there
     if it["kind"] in ("type", "sign"):                # the page the cell is on, to see its headings
-        out["page"] = it["c"][it["side"]].get("page")
+        out["page"] = it["at"]["page"] if it.get("at") else it["c"][it["side"]].get("page")
     return out
 
 
@@ -516,6 +638,8 @@ def serve(a, items, pages):
 def finish(a) -> int:
     items, answers = all_answered(a, "type")
     cells = {it["cell"]: it["c"] for it in items}
+    p = os.path.join(WORK, "settled.jsonl")
+    by_sum = {(x["cell"], x["side"]): x["value"] for x in read_jsonl(p)} if os.path.exists(p) else {}
     tally, out = Counter(), {}
     for it in items:
         c, x = it["c"], answers[it["id"]]
@@ -523,7 +647,8 @@ def finish(a) -> int:
         rec = out.setdefault(it["cell"], {k: (dict(v) if isinstance(v, dict) else v)   # "cell": score_fs joins on it
                                           for k, v in c.items()})
         side = rec[it["side"]]
-        group = ("told " if c["told"] else "") + ("check" if it.get("check") else c["status"])
+        group = ("told " if c["told"] else "") + ("check" if it.get("check") else
+                                                    "audit" if it.get("audit") else c["status"])
         if it["kind"] == "sign":
             side["printed"] = x["answer"]
             k = ("unreadable" if x["answer"] == "unreadable"
@@ -537,11 +662,54 @@ def finish(a) -> int:
                 side["truth"] = v
             k = ("unreadable" if v is None else "not read" if not isinstance(read, int)
                  else "as read" if v == read else "misread")
+            if it.get("audit"):
+                k = ("unreadable" if v is None else "as summed" if v == by_sum[it["cell"], it["side"]]
+                     else "summed wrong")
         tally[f"{group}: {k}"] += 1
+    audited = {(it["cell"], it["side"]) for it in items if it.get("audit")}
+    misses = sum(n for k, n in tally.items() if k.endswith("audit: summed wrong"))
+    typed_all = {}
+    if by_sum and misses > AUDIT_MISSES:
+        if not os.path.exists(path(a, "settled", "items")):
+            sys.exit(f"the audit found {misses} sides a sum settled wrong (more than {AUDIT_MISSES}): "
+                     "type every one, --round settled --open, then --finish")
+        rest, typed = all_answered(a, "settled")
+        typed_all = {(it["cell"], it["side"]): given(typed[it["id"]]) for it in rest}
+    every = cells_numbered(a) if by_sum else {}
+    for (n, side), value in sorted(by_sum.items()):
+        if (n, side) in audited:
+            continue
+        c = every[n]
+        rec = out.setdefault(n, {k: (dict(v) if isinstance(v, dict) else v) for k, v in c.items()})
+        if typed_all:
+            v = typed_all[n, side]
+            rec[side]["typed"] = v
+            if v is not None:
+                rec[side]["truth"] = v
+            tally["settled, typed: " + ("unreadable" if v is None else "as summed" if v == value
+                                        else "summed wrong")] += 1
+        else:
+            rec[side]["settled"] = rec[side]["truth"] = value
+            tally["settled by a sum"] += 1
+    if fix_lines(a):
+        fixes, fixed = all_answered(a, "fix")
+        typed = {(it["cell"], it["side"]): given(fixed[it["id"]]) for it in fixes}
+        for n, side, c, x in fixed_sides(a):
+            if c[side].get("column") is None:
+                continue
+            rec = out.setdefault(n, {k: (dict(v) if isinstance(v, dict) else v) for k, v in c.items()})
+            s = rec[side]
+            for k in ("printed", "truth", "settled"):
+                s.pop(k, None)
+            v = "missing" if x["box"] is None else typed[n, side]   # no such line: nothing printed
+            s["typed"] = v
+            if v is not None:
+                s["truth"] = v
+            tally["fixed: " + ("no such line" if x["box"] is None else "typed again")] += 1
     write_jsonl(os.path.join(a.truth, "checked.jsonl"), [out[k] for k in sorted(out)])
     for k, n in sorted(tally.items()):
         print(f"{k}: {n}")
-    print(f"cells with a typed side: {len(out)} of {len(cells)} asked about")
+    print(f"cells in checked.jsonl: {len(out)}")
     return 0
 
 
@@ -551,7 +719,7 @@ def main():
     ap.add_argument("--set", required=True)
     ap.add_argument("--drafts", required=True, help="the reading's drafts of the set")
     ap.add_argument("--truth", required=True)
-    ap.add_argument("--round", default="where", choices=("where", "columns", "type"))
+    ap.add_argument("--round", default="where", choices=("where", "columns", "type", "fix", "settled"))
     ap.add_argument("--port", type=int, default=8767)
     ap.add_argument("--open", action="store_true")
     ap.add_argument("--build", action="store_true", help="make the round's items and stop")

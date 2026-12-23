@@ -49,7 +49,7 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # works under python -I too
 from fs_codes import OLD_TO_NEW, form_of, old_of, to_new  # noqa: E402
-from fs_rows import B02_ONLY, B03_ONLY, FORM_RE, TOP_SHARE, size_of, statements_of  # noqa: E402
+from fs_rows import B02_ONLY, B03_ONLY, FORM_RE, size_of, statements_of, top_band  # noqa: E402
 
 REPEATED = {"flow": ("B02", "B03"), "balance": ("B01",)}
 STATUSES = ("agree", "sign differs", "differ", "unsure", "one side", "ambiguous")
@@ -166,8 +166,8 @@ def forms_printed(drafts: str, f: dict) -> dict[int, str]:
         lines = [ln for ln in p.get("lines") or [] if ln.get("box")]
         if not lines:
             continue
-        height = size_of(p, lines, os.path.join(drafts, "images"))[1]
-        m = FORM_RE.search(" ".join(ln["text"] for ln in lines if ln["box"][1] < TOP_SHARE * height))
+        width, height = size_of(p, lines, os.path.join(drafts, "images"))
+        m = FORM_RE.search(" ".join(ln["text"] for ln in lines if ln["box"][1] < top_band(width, height)))
         if m:
             out[p["page"]] = "B0" + m.group(1)
     return out

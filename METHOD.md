@@ -13,7 +13,8 @@ What this repository provides:
 2. **A tool** that reads disclosures with the candidate that passed, and leaves a number
    empty when it is not sure of it.
 3. **A method for financial statements**, along the same lines, whose candidate has not
-   passed yet; the tool refuses statements until one does.
+   passed. From v0.4.0 the tool reads statements all the same, marked as measured and not
+   passed.
 
 Every pass mark below was fixed before its test ran, and each test set was scored once.
 A set that has been looked at while choosing a change is never used to confirm that
@@ -27,8 +28,9 @@ close.
 ## What is measured
 
 The goal is to measure how accurately OCR engines read **scanned Vietnamese documents**,
-one **profile** (use case) at a time; to build a tool for a profile only if an engine meets
-pass marks fixed in advance; and to have that tool **abstain** when it is not sure.
+one **profile** (use case) at a time; to fix pass marks in advance, and say plainly when a
+profile's tool has not met them, as with financial statements; and to have the tool
+**abstain** when it is not sure.
 
 The first profile, and the only one that has passed, is **stock-exchange disclosures**:
 resolutions, notices, explanations and similar filings by companies listed on HOSE and
@@ -229,19 +231,37 @@ tested.
 defined by `schemas/read.schema.json`.
 
 - **Refused before reading** when the title's kind was never measured (insider trades,
-  personnel, financial statements, annual reports, prospectuses, unsorted titles), or
-  when there is no title: the output says `measured: false` and why, with no text.
+  personnel, annual reports, prospectuses, unsorted titles), or when there is no title:
+  the output says `measured: false` and why, with no text. Financial statements have
+  their own output and refusals (see The statements output).
 - **Each heading field says how it was obtained.** The company is given only when it
   matches the listing (provisional on OCR pages, untested on a text layer). The number
   and place are "rule, unchecked". A date after the publication day "disagrees with
   meta" and is left empty; that check was never measured. An empty value is final.
 - **Nothing is kept or fetched:** images go to a temporary folder; the caller's meta and
-  paths are never written or logged; no network.
+  paths are never written or logged; no network, once PaddleOCR has downloaded its stock models.
+- **The company follows the symbol passed in.** The listing match uses only the meta's
+  symbol, so one PDF filed under two companies reads with a different company field
+  under each symbol (or none, where the page does not print that company's listed name).
+- **A text layer that holds only a signature box** is read as a scan, like a page with no
+  layer: the box is a signing system's stamp, not the page's text.
 
 ## Financial statements (profile 2)
 
-**Not passed.** Two fresh sets were each scored once, and the candidate failed both. The
-tool refuses financial statements until one passes (see The read entry point).
+**Not passed.** Six fresh sets (I to N) were each scored once, and the candidate failed
+each. On K, L and M it met the marks for wrong when sure, coverage and statements
+found; each missed on figures filed under the wrong statement, on one to three pages each, and K
+and M also on recall. N (70 companies) met coverage and statements found, and missed
+on recall (97.88% against 98%), wrong when sure (0.72% against 0.5%) and figures under
+the wrong statement (one page). Most of N's misses come from six statements that number
+their lines otherwise than the standard form: the reader takes the printed code, while
+the truth keys each line by the form's code for its name. O (70 companies) failed on
+figures under the wrong statement alone (see Set O and the release).
+
+**Released as not passed, from v0.4.** No set P is drawn: each of the seven sets failed
+on a cause no earlier set held, most often one page in a layout not seen before. O's causes are fixed and the fixes checked on the
+spent sets only. What use finds is fixed the same way. The marks stay, and a later
+fresh set may still be drawn.
 
 ### What is measured
 
@@ -259,8 +279,18 @@ column is the base period's.
 - **A statement that could not be matched** across the pair is typed too: the person
   says on which pages it is printed and which columns hold the base period, without
   seeing the reading. So a statement the candidate misses counts against it.
-- **Sums are never truth.** They may make a cell unsure, never sure, and the truth never
-  comes from them, or "wrong when sure" would be near zero by construction.
+- **No published score rests on a sum as truth,** or "wrong when sure" would be near zero
+  by construction. For set O a rule was tried that let a printed sum settle a cell the two
+  filings disagree on (`tools/fs_settle.py`), with 100 of those cells typed blind as an
+  audit. The audit found 2 settled wrongly, more than the 1 allowed, so a person typed
+  every such cell.
+- **What a sum may do in a reading.** A
+  column where at least three sums fail, and at least twice as many fail as hold, is left
+  empty; one or two failing sums change nothing, since filers misprint a total now and
+  then. A sum never supplies a figure: where a sum
+  leaves exactly one cell open, that cell is read again on its own, and a figure a
+  reader reads there is kept as sure only if the sum holds with it. So a sum can choose
+  among the readers' figures, but never makes one up.
 
 Scores, never blended:
 
@@ -277,11 +307,11 @@ Scores, never blended:
 Cells on one page are not independent, so intervals are also given by resampling
 statements.
 
-### Sets H, I and J
+### Sets H to M
 
 Drawn by `tools/grow_set_h.py` at random from the whole listing, one statement per
-company, 30 companies each, non-financial forms, fiscal 2025 paired with 2026. Each set
-skips the companies drawn for earlier sets.
+company, non-financial forms, fiscal 2025 paired with 2026: 30 companies each for H to
+J, 70 for K and L, 35 for M. Each set skips the companies drawn for earlier sets.
 
 - **H** (seed 47) is the development set: looked at, tuned on.
 - **I** (seed 48) tested the candidate fixed before its draw. Scored once, 2026-11-13:
@@ -308,6 +338,54 @@ skips the companies drawn for earlier sets.
   4 of the 20 wrong answers differ in sign only; none is a figure given where the page
   prints none. 9 came from one page where the reading filed one statement under another
   that shares its codes.
+- **K** (seed 50) tested the candidate fixed after J, the first with the two marks on
+  where figures are filed. Scored once, 2026-11-27:
+
+  | | On K | Mark | 95% interval |
+  |---|---|---|---|
+  | Cell recall | 96.68% | **misses** | 96.28 to 97.04; by statement 94.53 to 98.41 |
+  | Coverage | 96.83% | meets | |
+  | Wrong when sure | 15 of 8397 = 0.18% | meets | 0.11 to 0.29 |
+  | Statements found | 226 of 232 = 97.41% | meets | 94.47 to 98.81 |
+  | Under the wrong statement | 32 of 2670 = 1.20%, one page | **misses** | 0 to 4.06 |
+  | Under unused codes | 0.08% | meets | |
+
+  Most of the loss came from three printings wrongly judged too coarse to read (161
+  cells); the rest from dashes printed faint, a misprinted form and a title band on a
+  page turned sideways.
+- **L** (seed 51) tested the candidate fixed after K. Scored once, 2026-12-02:
+
+  | | On L | Mark | 95% interval |
+  |---|---|---|---|
+  | Cell recall | 8239 of 8297 = 99.30% | meets | 99.10 to 99.46 |
+  | Coverage | 99.42% | meets | |
+  | Wrong when sure | 12 of 8251 = 0.15% | meets | 0.08 to 0.25 |
+  | Statements found | 230 of 231 = 99.57% | meets | 97.59 to 99.92 |
+  | Under the wrong statement | 58 of 1560 = 3.72% | **misses** | 0 to 12.58 |
+  | Under unused codes | 0.28% | meets | |
+
+  It failed on one page: an income statement printed under the notes' heading, filed
+  under the balance sheet. Since then, a page whose heading and codes disagree is left
+  out and warned of.
+- **M** (seed 52) tested the candidate fixed after L. Scored once, 2026-12-07:
+
+  | | On M | Mark | 95% interval |
+  |---|---|---|---|
+  | Cell recall | 3813 of 3931 = 97.00% | **misses** | 96.42 to 97.49 |
+  | Coverage | 97.15% | meets | |
+  | Wrong when sure | 9 of 3822 = 0.24% | meets | 0.12 to 0.45 |
+  | Statements found | 110 of 112 = 98.21% | meets | 93.72 to 99.51 |
+  | Under the wrong statement | 71 of 581 = 12.22%, 3 pages in 2 filings | **misses** | 0 to 30.97 |
+  | Under unused codes | 0 of 16107 | meets | |
+
+  Two cash-flow titles were missed (one worded without a word the rule required, one
+  printed just below the band searched), so their pages joined the statement before;
+  poor scans were left unsure.
+
+  Changed since, to be judged on a fresh set N: a title is searched down to the table's
+  start; dashes printed faint are found; the gray edge of a ruled line is not counted as
+  ink; a code printed twice on a page with differing values is left unsure; an untitled
+  page whose codes start again is left out and warned of.
 
 **Faults found later, in the truth and the scorer, not the candidate.** The scorer looked
 matched cells up in the reading the truth was built on, not the one being scored (fixed;
@@ -318,23 +396,80 @@ the page's printed form label names; they were re-filed under the label, which a
 confirmed on each page, and the truth tool now asks a person whenever a page's own print
 names another statement.
 
-**Rescored after those fixes and later changes to the candidate, information only.** These
-sets have been looked at, so this is not a pass, and the records above stand:
+**Rescored with the current candidate, information only.** These sets have been looked
+at and the candidate was changed after each, so this is not a pass, and the records above
+stand:
 
-| | H | I | J |
+| | H | I | J | K | L | M |
+|---|---|---|---|---|---|---|
+| Cell recall | 99.83% | 99.78% | 98.60% | 98.86% | 99.31% | 99.06% |
+| Wrong when sure, cells | 4 | 4 of 3643 | 4 of 3024 | 7 of 8578 | 6 of 8246 | 5 of 3899 |
+| Statements found | not rescored | 99 of 100 | 97 of 98 | 227 of 232 | 230 of 231 | 112 of 112 |
+| Under the wrong statement | | 0 | 0 | 0 | 0 | 0 |
+
+K's three printings wrongly judged coarse were read again from the start for this; the
+other files' readings were given the current looks.
+
+Set N was drawn only after its candidate and its marks were fixed, and failed (see
+above). Set O was drawn the same way (see Set O and the release).
+
+### Set O and the release
+
+O was drawn after its candidate and both tiers of marks were fixed: the **ideal** marks
+are those of the table above; the **minimum** is recall 96%, coverage 80%, statements
+found 93%, and at most 1% for the other three. Scored once:
+
+| Score | Measured | Interval (cells; statements) | Tier |
 |---|---|---|---|
-| Cell recall | 99.83% | 99.43% | 98.60% |
-| Wrong when sure | 4 cells | 4 cells | 5 of 3025 = 0.17% |
-| Statements found | not rescored | 98 of 100 | 97 of 98 |
+| Cell recall | 97.44%, 7,864 of 8,071 | 97.07–97.76; 95.48–99.00 | minimum |
+| Coverage | 97.98% | 97.65–98.27; 96.04–99.47 | ideal |
+| Wrong when sure | 0.62%, 49 of 7,913 | 0.47–0.82; 0.18–1.26 | minimum |
+| Statements found | 96.79%, 211 of 218 | 93.52–98.44 | ideal |
+| Figures under the wrong statement | 2.11%, 51 of 2,420, on 1 page | 0.00–7.25 | **fails** |
+| Figures under codes their statement does not use | 0.29%, on 4 pages | 0.00–0.74 | ideal |
 
-The next test, **set K**, is drawn only after its candidate and its marks are fixed.
+The failing page is a cash flow under a running header copied from the balance sheet's
+pages; the reader took the header's name. 35 of the 49 wrong when sure are rows paired
+with the next line's code on three printings.
+
+**Two fixes, checked on the spent sets I to O** (H cannot be scored): a centred title
+beats one printed to a side, and a column whose printed sums mostly fail (three or
+more, and twice as many as hold, on every form) is left empty. I to N are unchanged.
+O after them, which is O after looking at O and not its result: recall 97.63%,
+coverage 97.87%, wrong when sure 0.28% (22), statements found 213 of 218, under the
+wrong statement 0.00%, unused codes 0.14%.
+
+### The statements output
+
+`tools/read.py` reads a filing whose title is a financial statement as the sets were
+read, and writes `schemas/fs-read.schema.json`: per statement (B01, B02, B03) its
+title, printed form and unit as read, its pages, each page's column headings, and its
+rows, each with its code, label, note and one value per column.
+
+- **A value is a whole number with its sign, or null with why** ("unsure", "no figure
+  found", "looked at, no ink", "its column's printed sums mostly fail"). Null is final.
+- **As printed, never corrected.** Filings disagree with themselves: a quarter's
+  columns headed with the last quarter, a total its own lines do not make, a profit
+  printed as a loss in one filing of a pair. The output gives the page; a caller that
+  checks sums or compares filings finds the filer's slips and the reader's alike.
+- **Refused** without a symbol found in the cached listing, for banks, securities
+  firms, insurers and finance companies (their forms differ, and only the listed name
+  tells), and for capital-adequacy reports. A file that reads mostly as English is
+  given as not measured.
+- **The columns are not named.** Which column is the period the filing reports is left
+  to the caller, from the headings; only the base period's column was scored.
+- **Pages left out** because their heading and codes disagree, or because an untitled
+  page's codes start again, are listed, not read. An untitled page that cannot be told to
+  be any statement is left out without being listed.
 
 ## Limits
 
 - One profile has passed: scanned Vietnamese disclosures. Financial statements are
-  measured but have not passed. Other tables and English pages are not measured.
-- The sets are small: 20 to 40 kept pages for disclosures, 30 companies for statements.
-  The intervals above are wide.
+  measured but have not passed; they are released on O's scores and their fixes, as
+  above. Other tables and English pages are not measured.
+- The sets are small: 20 to 40 kept pages for disclosures, 30 to 70 companies for
+  statements. The intervals above are wide, widest for figures under the wrong
+  statement, where one page moves the score.
 - A number can be missed without leaving anything the system can flag: a line the
   detector never boxes leaves no trace.
 - Tone marks were never checked by a person on a test set.
@@ -350,9 +485,10 @@ ours to redistribute.
 whole truth the scores were made from: the cells and their figures, the person's typed
 figures and page answers, and each matched cell's column place, so anyone with the PDFs,
 the code and the weights can score a reading against it
-(`tools/fs_truth_bundle.py unpack`, then `tools/score_fs.py`). Unpacked and scored, it
-gives the rescores above exactly. H's truth, in an older form made before the where round,
-is not published. The disclosures' person-corrected truth (C to F) is the documents'
+(`tools/fs_truth_bundle.py unpack`, then `tools/score_fs.py`). H's truth, in an older
+form made before the where round, is not published. K's, L's and M's truth bundles are
+not published yet; their set files are. N's and O's set files and truth are not published
+yet. The disclosures' person-corrected truth (C to F) is the documents'
 text typed out, which comes too close to redistributing them, so it is not published;
 A's and B's truth can be rebuilt from the PDFs by the steps above.
 
@@ -368,6 +504,9 @@ A's and B's truth can be rebuilt from the PDFs by the steps above.
 | H | 47 | 60 files | statements, development |
 | I | 48 | 60 files | statements, test (failed) |
 | J | 49 | 60 files | statements, test (failed) |
+| K | 50 | 140 files | statements, test (failed) |
+| L | 51 | 140 files | statements, test (failed) |
+| M | 52 | 70 files | statements, test (failed) |
 
 **A set is published after it is scored, never before.** A draw that is still a test
 stays private, so that nothing can be tuned to it, ours or anyone's; its seed and size are
