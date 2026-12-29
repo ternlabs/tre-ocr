@@ -48,9 +48,14 @@ from privacy import named_file  # noqa: E402
 from records import write_jsonl  # noqa: E402
 from sample_pairs import DATE_RE, Client, article_items, disclosures, log, pdf_verdict, sha256_of  # noqa: E402
 from sort_kinds import fold, kind_of  # noqa: E402
+from syllables import page_check, page_language  # noqa: E402
 
 COMPANIES = 30
 BASE_YEAR = 2025
+AGAINST = 3         # English pages a Vietnamese page outweighs, in a bound copy (bound_copy)
+NO_MARKS = 0.10     # under this share of marked syllables, an English page has no Vietnamese on it ...
+CLEAN = 0.80        # ... and this share of a bound copy's English pages are such pages
+WHOLE = 3           # English pages a copy of the three statements has, at the least
 FINANCIAL = re.compile(r"\b(ngan hang|chung khoan|bao hiem|cong ty tai chinh)\b")
 CODE_RE = re.compile(r"^\s*(\d{2,3})\s*$")
 
@@ -114,11 +119,61 @@ def statement_files(c, sym: str, item: dict, scope: str | None, cache: str) -> l
     return [(f, path) for _, f, path in sorted(got, key=lambda g: -g[0])]
 
 
-def mostly_english(d: dict) -> bool:
-    """Most pages read as English: a copy whose name did not say so ("_ta", "cksta"), or a
-    text layer whose font maps to the wrong letters. Out of scope either way."""
+def text_of(p: dict) -> str:
+    return "\n".join(ln["text"] for ln in p["lines"])
+
+
+def few_marks(d: dict) -> bool:
+    """Most pages have few tone marks: an English copy whose name did not say so ("_ta",
+    "cksta"), a text layer whose font maps to the wrong letters, or a poor reading. A set
+    draws no such file; the tool looks at its language (mostly_english)."""
     shown = [p for p in d["pages"] if p["kind"] != "skipped"]
     return bool(shown) and sum("english" in p for p in shown) * 2 > len(shown)
+
+
+def languages(d: dict) -> dict[int, str | None]:
+    """Each page's language, by its words (syllables.page_language)."""
+    return {p["page"]: page_language(text_of(p)) for p in d["pages"] if p["kind"] != "skipped"}
+
+
+def mostly_english(d: dict) -> bool:
+    """Of the pages that show a language, most are English. An unsure page counts for neither
+    side, so a file with no English in it is never this, however poorly it reads."""
+    said = [v for v in languages(d).values() if v]
+    return said.count("en") * 2 > len(said)
+
+
+def bound_copy(d: dict) -> set[int]:
+    """The pages of an English copy bound into a draft beside a Vietnamese one: the stretch,
+    from an English page to an English page, with the most English pages, less AGAINST for
+    each Vietnamese one among them. Not a stretch with none: a sideways English page is
+    misread with marks. Empty under WHOLE pages, and when the English pages carry Vietnamese
+    marks (CLEAN): notes in both languages, line by line, are no copy. Empty too when what is
+    left is mostly English, or has no Vietnamese page: then no Vietnamese copy is there."""
+    said = languages(d)
+    best, copy, lead, start = 0, set(), 0, None
+    for n, language in said.items():
+        if language == "en":
+            if lead <= 0:
+                lead, start = 0, n
+            lead += 1
+            if lead > best:
+                best, copy = lead, set(range(start, n + 1))
+        elif language == "vi":
+            lead -= AGAINST
+    marked = [page_check(text_of(p))["marked"] for p in d["pages"] if p["page"] in copy and said.get(p["page"]) == "en"]
+    if len(marked) < WHOLE or sum(m < NO_MARKS for m in marked) < CLEAN * len(marked):
+        return set()
+    rest = {"pages": [p for p in d["pages"] if p["page"] not in copy]}
+    return copy if "vi" in languages(rest).values() and not mostly_english(rest) else set()
+
+
+def shown_vietnamese(d: dict, pages: set[int]) -> bool:
+    """Whether these pages show Vietnamese: none has English on it, and at least half are
+    Vietnamese by their words. The rest may be unsure: a table of few words, a poor reading."""
+    said = languages(d)
+    got = [said.get(n) for n in pages]
+    return not {"en", "both"} & set(got) and got.count("vi") * 2 >= len(got)
 
 
 def codes_read(d: dict) -> list[str]:
@@ -210,7 +265,7 @@ def main():
                             if sha in used:
                                 continue
                             d = draft(path, drafts, readers, names[sym])
-                            if not mostly_english(d):
+                            if not few_marks(d):
                                 break
                         else:
                             raise LookupError("no Vietnamese statement to read")

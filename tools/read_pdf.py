@@ -5,8 +5,9 @@ layer or scan, document, skip. Then:
 
 - **Skipped** pages keep their reason and no text.
 - **Text-layer** pages are taken as they are, not read, unless step 5's syllable check
-  finds the layer broken, or the layer came from OCR (text_from_paper): those are read
-  as scans.
+  finds the layer broken, the layer came from OCR (text_from_paper), or it is Vietnamese
+  that lost its tone marks (syllables.lost_marks: its digits are not to be trusted
+  either): those are read as scans.
 - **Scan** pages are rendered as tools/pages.py does (300 dpi, signature box painted
   white), read by stock PaddleOCR and the round 1 recogniser, and joined by
   tools/two_readers.py's join_page: the candidate that passed step 9 on F. Its text and
@@ -72,7 +73,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # works under p
 from label_pages import image_list, kept_text, label_file, read_pages, signature_boxes  # noqa: E402
 from records import page_key, read_jsonl  # noqa: E402
 from sample_pairs import SCAN_CHARS_PER_PAGE, Client, sha256_of  # noqa: E402
-from syllables import normal, page_check  # noqa: E402
+from syllables import TELLING, UNMARKED, lost_marks, normal, page_check  # noqa: E402
 from truth_b import render  # noqa: E402
 from fields import extract  # noqa: E402
 from listing import listing, matches  # noqa: E402
@@ -102,8 +103,6 @@ PAPER = (12.0, 8.27)                        # in: an image placed with its short
                                             # no paper a filing is printed on (A3's is 11.7): its pixels
                                             # were stored as points, and its resolution is taken as if its
                                             # short side were the second's, A4's (image_ppi)
-ENGLISH_MARKED = 0.40                       # under this share of marked syllables, a page is English
-ENGLISH_WORDS = 30                          # ... if it has words enough to tell
 NOTES = [
     "Machine read. Check what matters before relying on it.",
     "Numbers on sure lines: 1 wrong of 535 on one test set (F), at most about 1.1% at 95%; "
@@ -973,8 +972,10 @@ def scan_png(path: str, n: int, pg: dict, images: str, stem: str, tmp: str) -> s
 
 
 def english(p: dict) -> bool:
+    """Is the page, as taken, one of words enough and few tone marks? A layer that lost its
+    marks never comes here as text: its page is read from the picture first (draft)."""
     c = page_check(p.get("text") or "")
-    return c["words"] >= ENGLISH_WORDS and c["marked"] < ENGLISH_MARKED
+    return c["words"] >= TELLING and c["marked"] < UNMARKED
 
 
 def blank(line: str) -> str:
@@ -1014,8 +1015,12 @@ def draft(path: str, out: str, readers: Readers, filer: dict | None = None, show
     os.makedirs(images, exist_ok=True)
     pages = read_pages(path)
     rows = []
+    labels = label_file(path)
+    layers = {r["page"]: kept_text(pages[r["page"] - 1]["blocks"], signature_boxes(pages[r["page"] - 1]["blocks"]))
+              for r in labels if r.get("text_layer") and not r.get("skip") and not r.get("error")}
+    unmarked = lost_marks(layers)
     with tempfile.TemporaryDirectory() as tmp:
-        for r in label_file(path):
+        for r in labels:
             n, pg = r["page"], pages[r["page"] - 1]
             row = {"page": n, "doc": r.get("doc"), "stamp": r.get("stamp"),
                    "key": page_key({"sha256": sha, "page": n})}
@@ -1023,9 +1028,10 @@ def draft(path: str, out: str, readers: Readers, filer: dict | None = None, show
                 rows.append({**row, "kind": "skipped", "why": r.get("skip") or r["error"]})
                 continue
             if r["text_layer"]:
-                text = kept_text(pg["blocks"], signature_boxes(pg["blocks"]))
+                text = layers[n]
                 why = ("layer from OCR" if r.get("text_from_paper") else
-                       "layer broken" if layer_broken(text) else None)
+                       "layer broken" if layer_broken(text) else
+                       "layer lost its tone marks" if n in unmarked else None)
                 if not why:
                     if show:                                            # shown, not read: for the review page
                         scan_png(path, n, pg, images, row["key"], tmp)

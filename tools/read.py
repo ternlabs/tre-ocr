@@ -10,8 +10,10 @@ empty is final.
 - **Financial statements** (profile "statements", schemas/fs-read.schema.json) are read
   as the statement sets were: the balance sheet, income statement and cash flow, each
   figure sure or empty. Refused without a symbol in the listing (a bank's, securities
-  firm's or insurer's forms differ, and only the listing tells), for those firms, and
-  for capital-adequacy reports; a file that reads mostly as English is not measured.
+  firm's, insurer's or fund manager's forms differ, and only the listing tells), for those
+  firms, and for capital-adequacy reports; a file that reads mostly as English is not measured,
+  unless a whole Vietnamese copy is bound with the English one: then that copy is read. No
+  file is refused for its language unless English was found in it.
 - **Company:** only when it matches the listing's name for the meta's symbol; else empty.
 - **Number, place:** as the rule found them, "rule, unchecked".
 - **Date:** checked against the meta's published day when given: a date after it (one
@@ -46,10 +48,14 @@ sys.path.insert(0, HERE)                                         # works under p
 from grow_set_b import wanted  # noqa: E402
 from sort_kinds import PROFILE, fold, kind_of  # noqa: E402
 
-VERSION = "0.4.0"                   # the tool: v0.4, statements added
+VERSION = "0.4.1"                   # the tool: v0.4, statements added
 SCHEMA = "urn:schema:pdf-read:1"    # schemas/read.schema.json's $id; its major number
 FS_SCHEMA = "urn:schema:fs-read:1"  # schemas/fs-read.schema.json's
 CAPITAL = re.compile(r"ty le an toan tai chinh")     # filed as a statement, a capital-adequacy report
+# Insurers (Bao Viet, PVI, Bao Minh) and a fund manager (Dragon Capital Vietnam) that
+# grow_set_h.financial cannot tell by the listed name. Kept here: that rule also decides the
+# sets' draws.
+UNNAMED_FIRMS = frozenset({"BVH", "PVI", "BMI", "DCV"})
 FS_NOTES = [
     "Financial statements are not passed. They were tested on seven fresh sets, each scored once; "
     "the last met its minimum mark on five scores and missed one. METHOD.md gives the scores and limits.",
@@ -121,8 +127,9 @@ def refusal(meta: dict, symbols: dict | None = None) -> str | None:
         if not names:
             return "symbol not in the listing: a financial firm's forms cannot be ruled out"
         from grow_set_h import financial
-        if financial(names):
-            return "a bank's, securities firm's, insurer's or finance company's statements: their forms differ, not measured"
+        if str(symbol).upper() in UNNAMED_FIRMS or financial(names):
+            return ("a bank's, securities firm's, insurer's, fund manager's or finance company's statements: "
+                    "their forms differ, not measured")
         return None
     kind = kind_of(title)
     if not wanted(kind):
@@ -171,25 +178,47 @@ def read_statements(path: str, readers, why: str | None) -> dict:
     refusal it is read in spite of (--unmeasured), or None."""
     from fs_rows import statements_of
     from fs_turn import upright
-    from grow_set_h import mostly_english
-    from read_pdf import draft, look_again
+    from grow_set_h import bound_copy, few_marks, languages, mostly_english, shown_vietnamese
+    from read_pdf import COARSE_PPI, draft, look_again
     from sample_pairs import sha256_of
     head = {"schema": FS_SCHEMA, "tool": VERSION, "profile": "statements", "sha256": sha256_of(path)}
     with tempfile.TemporaryDirectory() as tmp:
         d = draft(path, tmp, readers, None)
         images = os.path.join(tmp, "images")
-        if mostly_english(d):
-            return {**head, "measured": False,
-                    "reason": "most pages read as English: statements were measured in Vietnamese only",
-                    "notes": FS_NOTES}
+        english = {**head, "measured": False,
+                   "reason": "English pages, and no whole statements shown to be Vietnamese: "
+                             "statements were measured in Vietnamese only",
+                   "notes": FS_NOTES}
+        # Few marks may be a poor reading: the language counts only where English is found.
+        doubt = few_marks(d) and not {"en", "both"}.isdisjoint(languages(d).values())
+        copy = bound_copy(d) if doubt else set()
+        if copy:
+            d["pages"] = [p for p in d["pages"] if p["page"] not in copy]
+        elif doubt and mostly_english(d):
+            return english
         upright(d, images, readers)
         look_again(d, images, path, readers)
         left_out = []
         found = statements_of(d, path, images=images, warnings=left_out)
+        if copy and {s["statement"] for s in found} != {"B01", "B02", "B03"}:
+            return english                  # the Vietnamese pages are no whole copy: a letter, a part
+        used = {n for s in found for n in s["pages"]}
+        if doubt and used and not shown_vietnamese(d, used):
+            return english                  # English statements are found too, by their codes
+        coarse = [p["page"] for p in d["pages"] if p.get("coarse") and (p["page"] in used or not found)]
+    notes = list(FS_NOTES)
+    if copy:
+        notes.append(f"Pages {min(copy)} to {max(copy)} read as English, taken as a copy bound into the file: not read.")
+    if coarse:
+        which = (f"Page {coarse[0]} is" if len(coarse) == 1
+                 else f"Pages {', '.join(map(str, coarse))} are")
+        notes.append(f"{which} too coarse to read well (under {COARSE_PPI} "
+                     "pixels an inch): the reader is unsure of almost every figure there and leaves it empty. "
+                     "A finer copy of the filing may be read.")
     out = {**head, "measured": why is None}
     if why:
         out["reason"] = why + "; read on request (--unmeasured)"
-    return {**out, "notes": FS_NOTES, **statements_out(found, left_out)}
+    return {**out, "notes": notes, **statements_out(found, left_out)}
 
 
 def fields_of(d: dict, kinds: dict, filer_state: str, published: date | None) -> dict:

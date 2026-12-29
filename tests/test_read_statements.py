@@ -62,6 +62,16 @@ class Refusal(unittest.TestCase):
         for s in ("BBB", "CCC"):
             self.assertIn("forms differ", read.refusal({"title": STATEMENT, "symbol": s}, SYMBOLS))
 
+    def test_a_firm_the_name_rule_does_not_find_is_refused(self):
+        for s in ("BVH", "PVI", "bmi", "DCV"):
+            listed = {s.upper(): {"organName": "Công ty Cổ phần Mẫu"}}
+            self.assertIn("forms differ", read.refusal({"title": STATEMENT, "symbol": s}, listed))
+
+    def test_a_company_with_finance_in_its_name_is_read(self):
+        listed = {"XYZ": {"organName": "Công ty Cổ phần Đầu tư Tài chính Mẫu",
+                          "enOrganName": "Sample Capital Joint Stock Company"}}
+        self.assertIsNone(read.refusal({"title": STATEMENT, "symbol": "XYZ"}, listed))
+
     def test_without_a_symbol_or_listing(self):
         self.assertIn("symbol", read.refusal({"title": STATEMENT}, SYMBOLS))
         self.assertIn("listing", read.refusal({"title": STATEMENT, "symbol": "AAA"}, None))

@@ -53,6 +53,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # works under p
 from label_pages import kept_text, label_file, read_pages, signature_boxes  # noqa: E402
 from privacy import IDENTITY_RE, court_ruling, named_file  # noqa: E402
 from records import numbers, write_jsonl  # noqa: E402
+from syllables import FUNCTION_WORDS  # noqa: E402
 from sample_pairs import (PROFILE, SCAN_CHARS_PER_PAGE, Client, article_items,  # noqa: E402
                           disclosures, log, pair_items, sha256_of)
 
@@ -63,11 +64,9 @@ LEFT_OUT = {"insider_trade", "personnel"}
 # The quick look counts the signature box (200-400 characters) as text, so only
 # a page with more than any box holds is surely not a scan.
 SURELY_TEXT = 700
-# English prose is about a tenth or more of these words; a table in English
+# English prose is about a tenth or more of FUNCTION_WORDS; a table in English
 # still has some. An "English" text layer below ENGLISH_SHARE is Vietnamese
 # without tone marks (OCR of the Vietnamese scan) or a list of names.
-FUNCTION_WORDS = {"the", "of", "and", "to", "in", "for", "is", "on", "with", "by", "as", "at",
-                  "be", "from", "this", "that", "are", "or", "an", "a"}
 ENGLISH_SHARE, ENGLISH_MIN_WORDS = 0.05, 50
 
 

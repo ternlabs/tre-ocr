@@ -18,9 +18,10 @@ number it is not sure of is marked or left empty, so checking can start there. I
 - Pass marks fixed before each test; scores published, failed ones included
 - Code and weights under Apache-2.0, free also for commercial use
 
-> **Status:** v0.4.0. Scanned stock-exchange disclosures have passed their test. Financial
+> **Status:** v0.4.1. Scanned stock-exchange disclosures have passed their test. Financial
 > statements are **measured, not passed** (figures under the wrong statement: 2.11%, mark at
-> most 1%). See [Limitations](#limitations).
+> most 1%). On 30 large companies, v0.4.0 got 86.33% of the headline figures right, mark at
+> least 96%: **missed**. See [Limitations](#limitations).
 
 ![A scanned results notice on the left and what the tool read from it on the right, with every figure in the table read correctly](demo/media/sample-page.svg)
 
@@ -52,7 +53,7 @@ included. The words are not perfect.*
 | Output formats | JSON with published schemas; CSV for financial statements |
 | Review | A local page on which a person fills in what a disclosure draft left empty |
 | Automation | One command for one filing or a batch |
-| Refusals | A filing of a kind not handled is refused, for example statements of banks, securities firms, insurers and finance companies |
+| Refusals | A filing of a kind not handled is refused, for example statements of banks, securities firms, insurers, fund managers and finance companies |
 
 ## Quick start
 
@@ -167,8 +168,9 @@ decision, not by a pass.
 
 `tools/read.py` reads a filing as a statement when its title says it is one. It needs the
 stock symbol and a cached copy of the exchange listing, which is how it tells a bank or an
-insurer from other companies. Fetch the listing once, from Vietcap's public symbol list.
-Then run with the filing's own title and symbol:
+insurer from other companies (three insurers and a fund manager that the name rule does
+not find are listed by symbol in `tools/read.py`). Fetch the listing once, from Vietcap's
+public symbol list. Then run with the filing's own title and symbol:
 
 ```bash
 python -I -c "import sys; sys.path.insert(0, 'tools'); from listing import listing; listing()"
@@ -181,6 +183,9 @@ python -I tools/to_csv.py results/<name>.json
 [`schemas/fs-read.schema.json`](schemas/fs-read.schema.json).
 
 - Without the listing or the symbol, a statement is refused.
+- A filing that reads mostly as English is not read. Where most pages have few tone
+  marks because a long English copy is bound in, the whole Vietnamese copy is read and the
+  notes name the pages set aside.
 - A value is a whole number with its sign, or `null` with the reason. `null` is final.
 - Figures are given as printed and never corrected, even where the filing disagrees with
   itself.
@@ -231,6 +236,7 @@ are those runs; [METHOD.md](METHOD.md) has the intervals and how truth was made.
 | Statements: statements found | 96.79%, met the ideal mark (95%) | as above |
 | Statements: figures under the wrong statement | **2.11%, failed** (mark at most 1%) | as above |
 | Statements: figures under unused codes | 0.29%, met the ideal mark (0.5%) | as above |
+| Statements, 30 large companies (v0.4.0): headline figures right | **86.33% (259 of 300), missed** (mark at least 96%); 0 wrong | [report](sets/benchmark-30-score.md), [`sets/benchmark-30.jsonl`](sets/benchmark-30.jsonl) |
 | Scoring and reading rules | Unit tests | [`tests/`](tests) |
 
 Financial statements are **measured, not passed**. For disclosures, the 95% intervals for
@@ -247,6 +253,7 @@ What can be reproduced from this repository:
 - The set of the last statement test is not published yet, so its scores cannot be
   reproduced from this repository.
 - The person-corrected truth of the disclosure sets C to F is not published.
+- The full set of answers and the scoring code of the 30-company benchmark are not published.
 
 To run the tests:
 
@@ -260,11 +267,17 @@ python -I -m unittest discover tests
 - **Financial statements have not passed.** The failure on the last test set came from one
   page, a cash flow printed under a running header copied from the balance sheet. Separately, most
   of that set's wrong-but-sure cells were rows paired with the next line's code on three printings.
+- **The 30-company benchmark was missed.** v0.4.0 got 259 of 300 headline figures right
+  (86.33%, mark at least 96%), left 41 empty and gave none wrong; 40 of the empty ones were
+  in four filings it refused as English. v0.4.1 reads those four, though one, scanned under
+  90 pixels an inch, still gives none of its ten figures; the fix was written after the
+  answers were known, so the score stands.
 - **Fixes made after the last test are not a new result.** Both causes found there were
   fixed (a centred title now outranks a running header, and a column whose printed sums
   mostly fail is left empty), and were checked only on test sets already looked at.
 - **Column headings can be missed or misread.** The caller tells the period from the
-  headings, so they must be checked on the page.
+  headings, so they must be checked on the page. In the benchmark, 61 of 78 statements
+  found had headings naming the right period.
 - **A number can be missed without a trace.** A line that is never detected is neither
   marked nor listed.
 - **"Sure" covers numbers, not tone marks.** Tone marks were never checked by a person on

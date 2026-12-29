@@ -189,13 +189,28 @@ before use. The tuned recogniser's weights are published in their own repository
 fetched and checked by `tools/get_weights.sh`; `read_pdf.py` refuses any other weights.
 
 - **Pages** are labelled as at step 1. Text-layer pages are taken as they are, unless
-  the syllable check of step 5 finds the layer broken, or the layer came from OCR: those
-  are read as scans. A skipped page keeps its reason and no text.
+  the syllable check of step 5 finds the layer broken, the layer came from OCR, or the
+  layer is Vietnamese that lost its tone marks: those are read as scans. A skipped page
+  keeps its reason and no text.
 - **Scan pages** are rendered at 300 dpi with the signature box painted white and read by
   the two readers. About 3.9 s per page (median) on an 8 GB RTX 2060 SUPER.
 - **Unsure lines** keep their words, and every number on them is left empty (`[?]`).
 - **English pages** (30+ words, under 40% of syllables marked) are read but flagged as
   unmeasured.
+- **A layer that lost its marks** ("BANG CAN DOI KE TOAN") is not English, and its digits
+  are no better than its letters. It is told by its words: at least 25% have the shape of
+  a Vietnamese syllable without marks, and at least five times as many as are English
+  function words ("the", "of"). Where one page of a file shows it, the file's pages of few
+  words that read so are read from the picture too. A page that tells neither language
+  (figures alone) goes with them only when the file has no page of 30 words or more with its
+  marks; beside such a sound layer it is kept, since nothing shows its digits to be bad. The
+  two limits were set on text layers of cached filings, and are not a scored test.
+  Set G was scored before this rule existed. Main and this rule were then compared on the
+  files of F and G whose page source it changes: 6 of G (16 pages) and 1 of F (29 pages).
+  No company value changed. Two document numbers lost a wrong character, and four places
+  and four dates were found. One right document number and a few single figures went from
+  read to empty, and one page now reads as unsure throughout. The new figures were checked
+  against the picture on a sample of pages only. G was not scored again.
 - **Heading fields** (`tools/fields.py`) are filled only from sure lines, and only when
   the rule finds one value. The company field only just passed on F, then was wrong 2
   of 5 times in a spot check of other files, so a field found by the rule alone is never
@@ -453,14 +468,53 @@ rows, each with its code, label, note and one value per column.
   printed as a loss in one filing of a pair. The output gives the page; a caller that
   checks sums or compares filings finds the filer's slips and the reader's alike.
 - **Refused** without a symbol found in the cached listing, for banks, securities
-  firms, insurers and finance companies (their forms differ, and only the listed name
-  tells), and for capital-adequacy reports. A file that reads mostly as English is
-  given as not measured.
+  firms, insurers, fund managers and finance companies (their forms differ), and for
+  capital-adequacy reports. The listed name tells such a firm; three insurers (BVH, PVI,
+  BMI) and a fund manager (DCV) that the name rule does not find are a fixed list in
+  `tools/read.py`, apart from the rule that drew the sets. A file that reads mostly as
+  English is given as not measured. The check starts when most pages have few tone marks,
+  and then goes by words: English is found by function words that no Vietnamese syllable
+  resembles ("of", "and"). Where no page has them the file is read, however poorly its
+  marks read; a page that shows neither language counts for neither.
+- **An English copy bound in** is set aside, and the notes name its pages, when most pages
+  of the file have few tone marks, as above, and the copy is one stretch of at least three English pages, four in five of them with almost no Vietnamese
+  marks (under 10% of syllables), so notes that give each line in both languages are not
+  taken for one. The rest is then read only if all three statements are found in it.
+- **The statements found must be shown to be Vietnamese** in such a file: no page of them
+  has English on it, and at least half of their pages read as Vietnamese; the others may be
+  unsure (few words, a poor reading). Otherwise the file is refused. This check does not run
+  in a file where most pages have their marks, so there a statement in English can be read.
+  These language rules were made after set O, their limits set on drafts already seen, and
+  they were not scored on a fresh set.
+- **Too coarse to read:** when the pages of the statements found, or any page when none is
+  found, come from an image under 90 pixels an inch, the notes name the pages and say
+  that almost every figure there is left empty for that reason.
 - **The columns are not named.** Which column is the period the filing reports is left
   to the caller, from the headings; only the base period's column was scored.
 - **Pages left out** because their heading and codes disagree, or because an untitled
   page's codes start again, are listed, not read. An untitled page that cannot be told to
   be any statement is left out without being listed.
+
+### Benchmark: v0.4.0 on 30 large companies
+
+The released v0.4.0 read the audited 2025 consolidated statements of 30 large
+non-financial companies on the Ho Chi Minh exchange, for ten headline figures each. Rules
+and marks were fixed before any filing was read, and the score was computed once.
+
+**Figures right: 86.33%, 259 of 300, mark at least 96%: MISSED.** 41 empty, 0 wrong. 40 of
+the 41 are four filings (GVR, HVN, SAB, NVL) refused as English; the other is FPT's.
+Statements found: 78 of 90. Column headings naming the right period: 61 of 78. The full
+report, with how the companies were chosen and how the answers were made, is
+[`sets/benchmark-30-score.md`](sets/benchmark-30-score.md); the filings are listed in
+[`sets/benchmark-30.jsonl`](sets/benchmark-30.jsonl).
+
+**v0.4.1 on the same filings is not a benchmark score:** the English fix was written after
+these answers were known. It gives 287 of 300 figures right (95.67%), still under the mark,
+with 13 empty and 0 wrong; statements found 89 of 90; headings naming the right period 67
+of 89. All four refused filings are read: HVN and NVL give 10 of 10 figures, SAB 8 and GVR
+none, since its pages are scanned under 90 pixels an inch and the output's notes say so.
+Of the other 26 filings, the output of one (REE) changed, with the same ten figures. Column
+headings remain weak.
 
 ## Limits
 

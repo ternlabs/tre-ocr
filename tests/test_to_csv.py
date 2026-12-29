@@ -8,8 +8,10 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import to_csv  # noqa: E402
 from to_csv import main, table  # noqa: E402
 
 
@@ -155,6 +157,85 @@ class Files(unittest.TestCase):
         code, _ = self.run_main(self.put("bad.json", "x"), good)
         self.assertEqual(code, 1)
         self.assertTrue(os.path.exists(os.path.join(self.tmp, "good.csv")))
+
+    def good(self, name="a.json"):
+        return self.put(name, doc(statement([row("110", [read(7)])], ONE)))
+
+    def assert_one_line(self, err, *parts):
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        for part in parts:
+            self.assertIn(part, err)
+        self.assertNotIn("cannot be read", err)
+
+    def test_an_out_folder_that_cannot_be_made(self):
+        in_the_way = self.put("taken", "x")
+        for out in (in_the_way, os.path.join(in_the_way, "csv")):
+            with self.subTest(out):
+                code, err = self.run_main(self.good(), "--out", out)
+                self.assertEqual(code, 1)
+                self.assert_one_line(err, out, "cannot make the output folder")
+
+    def test_an_output_that_cannot_be_written_does_not_stop_the_others(self):
+        os.mkdir(os.path.join(self.tmp, "a.csv"))           # a folder where the CSV would go
+        code, err = self.run_main(self.good("a.json"), self.good("b.json"))
+        self.assertEqual(code, 1)
+        self.assert_one_line(err, "a.json: cannot write", "a.csv")
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "b.csv")))
+        self.assertEqual([n for n in os.listdir(self.tmp) if n.endswith(".part")], [])
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes anywhere")
+    def test_no_permission(self):
+        path = self.good()
+        out = os.path.join(self.tmp, "locked")
+        os.mkdir(out, 0o500)
+        self.addCleanup(os.chmod, out, 0o700)
+        code, err = self.run_main(path, "--out", out)
+        self.assertEqual(code, 1)
+        self.assert_one_line(err, "cannot write", os.path.join(out, "a.csv"), "Permission denied")
+        code, err = self.run_main(path, "--out", os.path.join(out, "deeper"))
+        self.assertEqual(code, 1)
+        self.assert_one_line(err, "cannot make the output folder", "Permission denied")
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes anywhere")
+    def test_a_read_only_csv_is_left_as_it_is(self):
+        old = self.put("a.csv", "old")
+        os.chmod(old, 0o400)
+        code, err = self.run_main(self.good())
+        self.assertEqual(code, 1)
+        self.assert_one_line(err, "cannot write", "Permission denied")
+        with open(old, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "old")
+
+    def test_a_write_that_stops_halfway_leaves_no_csv(self):
+        class Full:
+            def __init__(self, fh):
+                self.fh = fh
+
+            def writerows(self, lines):
+                self.fh.write("statement,page")
+                raise OSError(28, "No space left on device")
+
+        path = self.good()
+        for before in (None, "old"):
+            with self.subTest(before=before):
+                if before:
+                    self.put("a.csv", before)
+                with mock.patch.object(to_csv.csv, "writer", Full):
+                    code, err = self.run_main(path)
+                self.assertEqual(code, 1)
+                self.assert_one_line(err, "a.json: cannot write", "No space left")
+                self.assertEqual(sorted(os.listdir(self.tmp)), ["a.csv", "a.json"] if before else ["a.json"])
+        with open(os.path.join(self.tmp, "a.csv"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "old")
+
+    def test_text_that_cannot_be_encoded_leaves_no_csv(self):
+        path = os.path.join(self.tmp, "a.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(doc(statement([row("110", [read(7)], label="\ud800")], ONE)), fh)
+        code, err = self.run_main(path)
+        self.assertEqual(code, 1)
+        self.assert_one_line(err, "cannot write", "not valid Unicode")
+        self.assertEqual(os.listdir(self.tmp), ["a.json"])
 
     def test_unmeasured_with_statements_is_converted_and_says_why(self):
         d = doc(statement([row("110", [read(7)])], ONE), measured=False, reason="read on request")

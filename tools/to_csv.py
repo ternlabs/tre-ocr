@@ -16,12 +16,16 @@ is not named or guessed. "printed" is there only when a row of the file has it.
 
 Financial statements only: a disclosure output, a refusal or a file with no statements
 writes nothing and exits non-zero. It reads the JSON alone, never the PDF.
+A CSV or --out folder that cannot be written is named on stderr with the reason, and the
+exit is non-zero. A CSV is put in place only when whole.
 
 Usage: python -I tools/to_csv.py results/<name>.json [...] [--out folder]
 The CSV is <name>.csv, beside its JSON unless --out is given.
 """
 import argparse
+import contextlib
 import csv
+import errno
 import json
 import os
 import sys
@@ -81,6 +85,27 @@ def table(doc: dict) -> list[list]:
     return out
 
 
+def write(lines: list[list], out: str) -> None:
+    """The CSV at out, whole or not at all: written beside it, then moved into place."""
+    part = os.path.join(os.path.dirname(out), f".to_csv-{os.getpid()}.part")
+    try:
+        if os.path.isfile(out) and not os.access(out, os.W_OK):     # a move would replace it
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+        fh = open(part, "x", encoding="utf-8-sig", newline="")
+        try:
+            with fh:
+                csv.writer(fh).writerows(lines)
+            os.replace(part, out)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.remove(part)
+            raise
+    except OSError as e:
+        raise NotConverted(f"cannot write {out} ({e.strerror})") from None
+    except UnicodeError:
+        raise NotConverted(f"cannot write {out} (a text in it is not valid Unicode)") from None
+
+
 def convert(path: str, out: str) -> str | None:
     """Write path's CSV to out; the reason when the file says it was not measured."""
     try:
@@ -93,8 +118,7 @@ def convert(path: str, out: str) -> str | None:
         raise NotConverted("not a JSON file") from None
     except (KeyError, TypeError, AttributeError):
         raise NotConverted("not as schemas/fs-read.schema.json has it") from None
-    with open(out, "w", encoding="utf-8-sig", newline="") as fh:
-        csv.writer(fh).writerows(lines)
+    write(lines, out)
     return None if doc.get("measured") else doc.get("reason", "not measured")
 
 
@@ -104,7 +128,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", help="the folder for the CSVs (default: beside each JSON)")
     a = ap.parse_args(argv)
     if a.out:
-        os.makedirs(a.out, exist_ok=True)
+        try:
+            os.makedirs(a.out, exist_ok=True)
+        except OSError as e:                # no CSV has anywhere to go
+            print(f"{a.out}: cannot make the output folder ({e.strerror})", file=sys.stderr)
+            return 1
     written, failed = set(), 0
     for path in a.json:
         name = os.path.splitext(os.path.basename(path))[0] + ".csv"

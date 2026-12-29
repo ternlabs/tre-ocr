@@ -51,6 +51,18 @@ WORD_RE = re.compile(r"(?:[^\W\d_]|[\u0300-\u036f])+")   # a text layer may keep
 MARKED = set("ăâêôơưđ")
 LETTERS = set("abcdefghijklmnopqrstuvwxyz") | MARKED
 
+# English prose is a tenth or more of these words, a table in English a twentieth.
+FUNCTION_WORDS = {"the", "of", "and", "to", "in", "for", "is", "on", "with", "by", "as", "at",
+                  "be", "from", "this", "that", "are", "or", "an", "a"}
+UNMARKED = 0.40         # under this share of marked syllables, a page has no tone marks to speak of
+TELLING = 30            # words a page needs to tell its language by itself
+BARE_SHARE = 0.25       # Vietnamese without its marks: this share of the words or more has a syllable's
+                        # shape (misread letters spoil the others) ...
+BARE_TO_ENGLISH = 5     # ... and this many times the share of English function words
+ENGLISH_SHARE = 0.05    # this share of function words or more, and not the above: English
+ENGLISH_FOUND = 0.02    # this share of ENGLISH_ONLY words, and two of them: there is English on the page
+VIETNAMESE_BARE = 0.50  # a Vietnamese page's words, its marks aside: this share has a syllable's shape
+
 
 def normal(text: str) -> str:
     """NFC, and the Icelandic eth (Ð, U+00D0), which some fonts set for Đ
@@ -116,6 +128,76 @@ def foreign(word: str) -> bool:
 
 def broken(word: str) -> bool:
     return _check(word)[3]
+
+
+def _bare(word: str) -> str:
+    """The word without any mark: "Điều" is "dieu"."""
+    return "".join(c for c in unicodedata.normalize("NFD", word.lower().replace("đ", "d"))
+                   if not unicodedata.combining(c))
+
+
+BARE_RIMES = {_bare(r) for r in RIMES}
+BARE_ONSETS = {_bare(o) for o in ONSETS}
+
+
+def _bare_syllable(bare: str) -> bool:
+    return any(bare.startswith(o) and bare[len(o):] in BARE_RIMES for o in BARE_ONSETS)
+
+
+ENGLISH_ONLY = {w for w in FUNCTION_WORDS if len(w) > 1 and not _bare_syllable(w)}   # "of", "and", not "to", "the"
+
+
+def page_language(text: str) -> str | None:
+    """What a page's words show: "vi", Vietnamese with its marks and no English; "en",
+    English and few marks; "both", English and marks (each line in two languages, or English
+    misread with marks); or None, unsure: under TELLING words, figures, letters read or
+    mapped wrong, Vietnamese without its marks. English is told by function words that have
+    no Vietnamese syllable's shape, so no loss of marks makes a Vietnamese page English."""
+    c = page_check(text)
+    if c["words"] < TELLING:
+        return None
+    words = [_bare(w) for w in WORD_RE.findall(normal(text)) if len(w) > 1]
+    english = sum(w in ENGLISH_ONLY for w in words)
+    if english >= max(2, ENGLISH_FOUND * len(words)):
+        return "en" if c["marked"] < UNMARKED else "both"
+    bare = sum(_bare_syllable(w) for w in words) / len(words)
+    return "vi" if c["marked"] >= UNMARKED and bare >= VIETNAMESE_BARE else None
+
+
+def unmarked_language(text: str) -> str | None:
+    """The language of a text that carries few marks, by its words and not by the missing
+    marks: "vi", Vietnamese that lost them (an OCR layer made without Vietnamese), "en", or
+    None: neither shows (figures alone, letters mapped wrong). A Vietnamese syllable keeps
+    its shape without its marks ("bang can doi ke toan"); the few English words that share
+    it ("to", "in", "on") are function words, counted as English."""
+    words = [_bare(w) for w in WORD_RE.findall(normal(text)) if len(w) > 1]
+    if not words:
+        return None
+    english = sum(w in FUNCTION_WORDS for w in words) / len(words)
+    bare = sum(w not in FUNCTION_WORDS and _bare_syllable(w) for w in words) / len(words)
+    if bare >= BARE_SHARE and bare >= BARE_TO_ENGLISH * english:
+        return "vi"
+    return "en" if english >= ENGLISH_SHARE else None
+
+
+def lost_marks(layers: dict[int, str]) -> set[int]:
+    """The pages, of one file's text layers, whose layer is Vietnamese without its marks. A
+    layer that lost its marks was made by a reader without Vietnamese, and its digits are no
+    better. Where a page of words enough shows it, the file's other pages whose few words
+    read so are counted too. A page telling neither language (figures alone) is counted only
+    in a file with no sound layer, one of words enough with their marks: there every layer
+    that tells anything is a bad one. Beside a sound layer nothing speaks against its digits."""
+    said, own, sound = {}, set(), False
+    for n, text in layers.items():
+        c = page_check(text)
+        if c["marked"] < UNMARKED:
+            said[n] = unmarked_language(text)
+            if said[n] == "vi" and c["words"] >= TELLING:
+                own.add(n)
+        elif c["words"] >= TELLING:
+            sound = True
+    lost = {"vi"} if sound else {"vi", None}
+    return {n for n, language in said.items() if language in lost} if own else set()
 
 
 def page_check(text: str) -> dict:
