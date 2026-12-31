@@ -64,6 +64,7 @@ import re
 import sys
 import tempfile
 import time
+import unicodedata
 from datetime import datetime, timezone
 
 from PIL import Image
@@ -90,6 +91,7 @@ BROKEN = 0.005                              # step 5: a page over this share of 
 BLANK = "[?]"
 DASH_TEXT = ("-", "–")                      # read as zero (fs_rows.value_of)
 LOOK_PAD = (40, 15)                         # px at 300 dpi around a line's box, for its second look
+QUARTER_CROP = (40, 15, 2)                  # quarter_look: px at 300 dpi around the line, and how enlarged
 CODE_PAD = (12, 8)                          # px around a row code's box, for its look (code_look)
 LOST = (80, 10, 3)                          # lost_codes: px from a figure line's right edge to its
                                             # column; px the code's band is widened by; coded rows a
@@ -211,6 +213,9 @@ SUM_NOTE = ("Cells a sum leaves open (--look): where every cell of one of the fo
             "that cell's crop is read once more, and a reading is kept only when it is the figure the "
             "sum leaves it, digit for digit. Never filled from the sum alone. Made on set H; not yet "
             "measured on another.")
+QUARTER_NOTE = ("Quarters read again (--look): a merged heading that is a quarter whose number was not "
+                "read has its own crop read once more, enlarged, and stands only if both readers agree on "
+                "the quarter, and on the year where one is printed.")
 COARSE_NOTE = ("Coarse pages (--look): a read page whose image is under about %d pixels an inch, as a "
                "phone photo or a scan at low resolution often is, is marked coarse. The readers are "
                "unsure of almost all of such a page: its figures are left empty, not guessed, and a "
@@ -368,6 +373,56 @@ class Readers:
             crop = os.path.join(tmp, "figure.png")
             unstamped(img.crop(cut))[0].save(crop)
             return self._line(self.tuned, crop)[0].strip(), self._line(self.stock, crop)[0].strip()
+
+    def heading(self, png: str, box: list, crop: tuple = QUARTER_CROP) -> tuple[str, str] | None:
+        """What each reader makes of a heading's crop (tuned, stock), enlarged, its red ink taken
+        out where it lies under a stamp; None off the page."""
+        px, py, scale = crop
+        img = Image.open(png).convert("RGB")
+        x0, y0, x1, y1 = box
+        cut = (max(0, int(x0 - px)), max(0, int(y0 - py)),
+               min(img.width, int(x1 + px)), min(img.height, int(y1 + py)))
+        if cut[2] <= cut[0] or cut[3] <= cut[1]:
+            return None
+        piece = unstamped(img.crop(cut))[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "heading.png")
+            piece.resize((piece.width * scale, piece.height * scale), Image.LANCZOS).save(path)
+            return self._line(self.tuned, path)[0].strip(), self._line(self.stock, path)[0].strip()
+
+
+QUARTER_READ_RE = re.compile(r"quy\s*(iv|i{1,3}|0?[1-4])(?:\s*(/|\.|-|nam)\s*(20\d\d))?")
+QUARTER_LINE_RE = re.compile(r"(quý)\s*\[\?\](?:(\s*/\s*|\s+năm\s+)(\S+))?", re.IGNORECASE)
+
+
+def quarter_parts(text: str) -> tuple | None:
+    """(number, separator, year) of a crop that reads as a quarter and nothing else, accents and
+    spaces aside; separator and year are None where no year is printed."""
+    bare = "".join(c for c in unicodedata.normalize("NFD", text.lower())
+                   if unicodedata.category(c) != "Mn").strip()
+    m = QUARTER_READ_RE.fullmatch(bare)
+    return m.groups() if m else None
+
+
+def quarter_read(line: str, reads: tuple[str, str]) -> str | None:
+    """A quarter line whose number was not read, filled from two reads of its crop: both must
+    give the same number, arabic or roman alike in both, and the same year and separator or
+    neither. A year the line shows, read or not, must be read, after the line's separator."""
+    one, two = (quarter_parts(t) for t in reads)
+    m = QUARTER_LINE_RE.fullmatch(line.strip())
+    if not m or not one or one != two:
+        return None
+    number, sep, year = one
+    head, shown, said = m.groups()
+    if shown:
+        if ("nam" if "năm" in shown.lower() else "/") != sep or said not in (year, BLANK):
+            return None
+        tail = shown + year
+    else:
+        if sep == "nam":
+            return None
+        tail = sep + year if year else ""
+    return f"{head} {number.upper()}{tail}"
 
 
 NO_CODE = (-1, 1000)                        # the bounds past a statement's first and last sure codes
@@ -1006,6 +1061,26 @@ def doc_fields(pages: list[dict]) -> dict:
     return {}
 
 
+def quarter_look(pages: list[dict], images: str, readers: Readers) -> int:
+    """Quarter numbers not read in a merged heading, read once more on the line's own crop
+    (Readers.heading, quarter_read), in place; returns how many stand."""
+    by_page = looked_at(pages)
+    found = 0
+    for s in statements_of({"pages": pages}, images=images):
+        for c in s["columns"]:
+            p = by_page.get(c["page"])
+            for box in c["unread_quarters"] if p is not None else ():
+                for ln in p["lines"]:
+                    if ln.get("box") != box or ln["sure"]:
+                        continue
+                    reads = readers.heading(page_png(images, p), box)
+                    text = reads and quarter_read(ln["text"], reads)
+                    if text:
+                        ln.update(text=text, sure=True, look="quarter")
+                        found += 1
+    return found
+
+
 def draft(path: str, out: str, readers: Readers, filer: dict | None = None, show: bool = True,
           look: bool = False) -> dict:
     """filer: the listing's names for the filing's symbol, if given. show: render text-layer
@@ -1087,6 +1162,8 @@ def draft(path: str, out: str, readers: Readers, filer: dict | None = None, show
         if sum_look(rows, images, readers):
             blank_cells(rows, images)
         notes.append(SUM_NOTE)
+        quarter_look(rows, images, readers)
+        notes.append(QUARTER_NOTE)
     return {"file": os.path.basename(path), "sha256": sha, "profile": "disclosures",
             "drafted": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "filer": filer and filer.get("organName"), "notes": notes, "documents": fields, "pages": rows}
@@ -1182,6 +1259,9 @@ def look_again(d: dict, images: str, pdf: str | None, readers) -> None:
         blank_cells(d["pages"], images)
     if SUM_NOTE not in d["notes"]:
         d["notes"].append(SUM_NOTE)
+    if QUARTER_NOTE not in d["notes"]:
+        quarter_look(d["pages"], images, readers)
+        d["notes"].append(QUARTER_NOTE)
 
 
 def main():

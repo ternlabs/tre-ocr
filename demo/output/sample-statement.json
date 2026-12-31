@@ -1,8 +1,8 @@
 {
- "schema": "urn:schema:fs-read:1",
- "tool": "0.4.0",
+ "schema": "urn:schema:fs-read:2",
+ "tool": "0.5.0",
  "profile": "statements",
- "sha256": "74eef7d2303e800986791a9f68a8e9dd822a5f848d471e457ea784600d147b80",
+ "sha256": "b16cf2e09f99dfab47da6318b9bfa37afde49dffc1be4677fe7a545b92b17985",
  "measured": true,
  "notes": [
   "Financial statements are not passed. They were tested on seven fresh sets, each scored once; the last met its minimum mark on five scores and missed one. METHOD.md gives the scores and limits.",
@@ -23,9 +23,17 @@
    "columns": [
     {
      "page": 1,
-     "headings": [
+     "merged_headings": [
       "",
-      "Đơn vị tính: VND"
+      ""
+     ],
+     "headings": [
+      "Số cuối kỳ",
+      "Số đầu năm"
+     ],
+     "merged_how": [
+      "",
+      ""
      ]
     }
    ],
@@ -332,9 +340,17 @@
    "columns": [
     {
      "page": 2,
+     "merged_headings": [
+      "",
+      ""
+     ],
      "headings": [
-      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH",
-      "Đơn vị tính: VND"
+      "Quý 3/2025",
+      "Quý 3/2024"
+     ],
+     "merged_how": [
+      "",
+      ""
      ]
     }
    ],

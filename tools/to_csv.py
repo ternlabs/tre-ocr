@@ -1,12 +1,15 @@
 """A statement output of tools/read.py as CSV, one file per JSON, for a spreadsheet.
 
-Columns: statement, page, code, (printed,) code_sure, label, note, then heading_N, value_N,
-how_N for N = 1 up to the widest row in the file. One line per row of the JSON, in its
-order. heading_N is that page's column heading as read, empty if none; the reporting period
-is not named or guessed. "printed" is there only when a row of the file has it.
+Columns: statement, page, code, (printed,) code_sure, label, note, then merged_heading_N,
+heading_N, merged_how_N, value_N, how_N for N = 1 up to the widest row in the file. One line per row of the
+JSON, in its order. heading_N is that page's own heading of the column as read, and
+merged_heading_N the text of a merged cell over it, each empty if none; the reporting period
+is not named or guessed, and "[?]" in merged_heading_N ("Quý [?]") is a number that was
+printed and not read. merged_how_N is "read", "filing" (a number of the merged heading worked
+out from the rest of the filing, not read at that spot), "unread" or empty. "printed" is there only when a row of the file has it.
 
 - A figure the reader did not give is an empty value_N, with the reason in how_N. A real
-  zero is 0. A column a row does not have leaves all three cells empty.
+  zero is 0. A column a row does not have leaves all five cells empty.
 - UTF-8 with a byte-order mark, so that Excel shows Vietnamese.
 - A text cell (label, note, heading, code, printed) starting with =, +, -, @, a tab or a
   carriage return gets a leading apostrophe, because a spreadsheet would run it as a
@@ -16,6 +19,8 @@ is not named or guessed. "printed" is there only when a row of the file has it.
 
 Financial statements only: a disclosure output, a refusal or a file with no statements
 writes nothing and exits non-zero. It reads the JSON alone, never the PDF.
+A file of schema number 1, which has no merged headings, is converted too: its
+merged_heading_N and merged_how_N are empty.
 A CSV or --out folder that cannot be written is named on stderr with the reason, and the
 exit is non-zero. A CSV is put in place only when whole.
 
@@ -30,7 +35,8 @@ import json
 import os
 import sys
 
-SCHEMA = "urn:schema:fs-read:1"       # schemas/fs-read.schema.json's $id
+SCHEMA = "urn:schema:fs-read:2"       # schemas/fs-read.schema.json's $id
+OLDER = "urn:schema:fs-read:1"        # one heading a column; converted, its merged cells empty
 FORMULA = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -50,7 +56,7 @@ def statements_in(doc: dict) -> list[dict]:
         raise NotConverted("not an output of tools/read.py")
     if doc.get("profile") == "disclosures":
         raise NotConverted("a disclosure output: CSV is for financial statements only")
-    if doc.get("schema") != SCHEMA:
+    if doc.get("schema") not in (SCHEMA, OLDER):
         raise NotConverted(f"not a statement output (schema {SCHEMA})")
     found = doc.get("statements")
     if not found:
@@ -67,19 +73,23 @@ def table(doc: dict) -> list[list]:
     printed = any("printed" in r for _, r in rows)
     head = ["statement", "page", "code", *(["printed"] if printed else []), "code_sure", "label", "note"]
     for n in range(1, wide + 1):
-        head += [f"heading_{n}", f"value_{n}", f"how_{n}"]
+        head += [f"merged_heading_{n}", f"heading_{n}", f"merged_how_{n}", f"value_{n}", f"how_{n}"]
     out = [head]
     for s, r in rows:
-        headings = next((c["headings"] for c in s["columns"] if c["page"] == r["page"]), [])
+        heads = next((c for c in s["columns"] if c["page"] == r["page"]), {})
+        merged, headings = heads.get("merged_headings", []), heads.get("headings", [])
+        how = heads.get("merged_how", [])
         line = [s["statement"], r["page"], text(r["code"]),
                 *([text(r.get("printed"))] if printed else []),
                 "true" if r["code_sure"] else "false", text(r["label"]), text(r["note"])]
         for k in range(wide):
             if k >= len(r["values"]):
-                line += ["", "", ""]
+                line += ["", "", "", "", ""]
                 continue
             v = r["values"][k]
-            line += [text(headings[k] if k < len(headings) else ""),
+            line += [text(merged[k] if k < len(merged) else ""),
+                     text(headings[k] if k < len(headings) else ""),
+                     text(how[k] if k < len(how) else ""),
                      "" if v["value"] is None else v["value"], v["how"]]
         out.append(line)
     return out

@@ -491,6 +491,146 @@ rows, each with its code, label, note and one value per column.
   that almost every figure there is left empty for that reason.
 - **The columns are not named.** Which column is the period the filing reports is left
   to the caller, from the headings; only the base period's column was scored.
+- **A column's heading has two levels:** its own lines (`headings`) and the text of a merged
+  cell over it and its neighbours (`merged_headings`, "Quý 2" over "Năm nay" and "Năm
+  trước"). Either may be empty; several merged levels are joined, top first. They are the
+  lines printed over the figures above the first row. Left out: the circular, the statement's
+  title and period line, the form number, the company and address lines, a lone figure and a
+  column number.
+- **Only text inside the table is taken.** Where the drawn lines of the page show the table's
+  top (`tools/fs_lines.py` reads them from the page image), a line above it is no heading.
+  The top is where the vertical rules beside and between the figure columns end highest, taken
+  only where a horizontal line lies there and another of those rules ends with it; a box round
+  the page or a frame beside the table is not the top. The page's tilt is followed. A top with
+  no line below it over the columns, and headings of two columns side by side just above it, is
+  the line under the headings and is not used. A page image that cannot be read is as no
+  image.
+  Where there is no top, a line wholly above the page's one unit line ("Đơn vị tính: ...") is
+  outside, as is a bare unit beside it. A unit line with its label heads nothing wherever it
+  is printed; a bare "VND" or "đồng" inside the table stays. With neither a drawn top nor a unit
+  line, lines stacked with no clear space under a line naming the report ("Báo cáo tài chính
+  ...") are the page's header, when a heading is printed under them.
+  A rule is followed up past a row with no borders of its own (a section's name, the columns'
+  numbers) where another piece of it stands above between two lines.
+  Where the rules found among the first figure rows show no top, the upright pieces standing
+  in the heading rows just over them are looked for at a lighter grey, and followed up in the
+  same way: some tables print the rules over their figures too pale to be seen. A piece must
+  be longer than a letter's stroke, end close over the figures and not have ink on both sides
+  of it, as a shade's dots do. On the 862 filings this finds the top on 22 more pages; each
+  was checked on the picture.
+- **Which columns a line heads** is told by the drawn cell around it, where that cell's sides
+  are shown: it may cover any number of columns. Two lines well apart or side by side in one
+  row of a cell, or a line wholly within an outer column's figures, are one column's own
+  heading, not one merged cell. Else a line is one column's when it ends at
+  the figures' right edge or reaches past it, or is centred on them and not much wider.
+- **A merged heading without a drawn cell** is told by place, not by its words, and covers two
+  columns. Both must have a line of their own below it, over their figures. Its middle is
+  halfway between those two lines or between the two columns' figures, or close to that.
+  Nothing stands beside it over either column. It is close above, not much wider than the two
+  columns, and does not cross another pair's line. A line that repeats its first word is taken
+  as two headings read as one. A column's own line above its merged heading is left out.
+- **A shared year or date is not given to an earlier period's column**, unless the drawn
+  lines show the heading to be inside the table. Where one of the two
+  columns says "trước", "cùng kỳ", "so sánh" or "last" ("trước kiểm toán" names no period),
+  or else "đầu năm", "đầu kỳ" or "đầu quý" (not "từ đầu năm" or "lũy kế đầu năm"), or has
+  the earlier date of the two, also written as "31.12.25" or "Q1/26", a shared line with a
+  year or date, read or not, is left to the other one, with the lines it wraps over. The
+  earlier column may then say only "Năm trước". This loses a correct "Quý 1" printed with
+  its year. A title with an unread year, over two columns that have their own dates, is
+  given to neither.
+- **A page's running header does not head a column it may not be true of** (where no drawn
+  top is found; else it is above the table). It is a line
+  with a year or date that stands over every line of the other columns, unit lines aside,
+  with clear space under it. It is taken off the last column, and off a column whose other
+  lines say it is an earlier period, in words or by naming an earlier year. Where no other
+  column has a line, it is taken off the last column only if it is that column's one line
+  and nothing is printed close below it. A last column's own year or date, printed higher
+  than the other columns' headings and clear of the lines below it, is lost the same way.
+- **Two columns of a page with the same heading at both levels are both left empty**, as
+  neither can be told from the other. Unit words are not compared. This also empties some headings that are
+  printed twice and correct.
+- **A year alone beside a merged heading is left empty.** Where a column of a page has a
+  merged heading, another with none whose own text is only a year ("Năm 2026") lost its
+  "Quý" or "Lũy kế" and would read as a full year. No such column is left on the 862 filings.
+  "Năm nay", "Năm trước", "Kỳ này" and the like name no length of time and stay: 36 columns
+  on 25 pages of 22 filings have one of these with no merged heading beside a column that has
+  one. An empty `merged_headings` there does not say that no period is printed over the
+  column: "Năm nay" alone must not be read as a full year's figure.
+- **A heading that cannot be trusted is empty.** An unsure line whose words are not all
+  heading words empties that level of its column (of every column it heads), except a misread
+  unit line, which is only left out. A misread merged heading leaves the own heading, which may
+  then not say which period it is ("Năm nay" without its quarter). A mark with no letter or digit, at most 1.6 times as wide as
+  high, is a column number misread and is left out, unless the line above it waits for one
+  (a lone "Quý" or "Năm", or "Quý II năm"). A wider mark stays, as it may be a year. A
+  heading that starts with "này", the end of a line that wrapped, is empty.
+  A masked year is taken, level by level, from another page of the statement that reads the
+  same heading surely, else the heading is empty, but for the case below. Readable but misread headings are lost this way, and some title and page-header
+  lines still get through (below): a caller should not take a heading's date on trust.
+- **A quarter whose number was not read is shown as such.** A merged heading that is only
+  "Quý [?]", alone or with its year, read ("Quý [?]/2026", "Quý [?] năm 2026") or not, is
+  kept. `[?]` says that a number was printed there and not read. It is never a guess, and it
+  fills no other heading. The word itself must be read as "Quý"; any other unsure text is
+  treated as above. It must stand inside the table:
+  below a drawn top, or else level with a surely read merged heading over other columns, so
+  that a page's header or title standing alone does not become one. One left out for that
+  takes with it a year standing alone under it, which would read as a full year. The columns' own
+  headings under it stay, a year alone too. Every "Quý [?]" counts as the same heading when
+  columns are compared, whatever its year, so two groups under it with the same own headings
+  are left empty. In a column's own heading it is not kept.
+- **"Quý 1V" is given as "Quý IV"**, the one place where a heading is not given as printed:
+  a digit 1 typed for the letter I, which can mean no other quarter. On the 862 filings it is
+  on one page of one filing.
+- **"Quý /" is given as "Quý I"**, at both levels: both readers can take the letter I for a
+  slash. Only where a space stands before the slash and nothing else can be meant: "Quý /" is
+  the whole heading, or starts it with a year after it ("Quý / năm 2026", "Quý / năm nay"), or
+  stands before "- Năm" ("Quý / - Năm nay"). Before a digit ("Quý /2026") it stays as read, as
+  the number itself may be missing there, and so does a slash that can be an "or" ("Số cuối
+  quý / năm"). On the 862 filings this is 44 columns on 21 pages of 12 filings; "Quý I" is
+  printed over each. `merged_how` says "read" for both rules.
+- **The number is looked for again** (`--look`). A line that is a quarter with its number not
+  read, standing where a merged heading stands, is cropped, enlarged and read by both readers.
+  It stands only if both give the same quarter 1 to 4, arabic in both or roman in both, and
+  the same year and separator or neither; a year the line shows must be read by both.
+- **Else it may be worked out from the rest of the filing.** First from another page of the
+  statement, with as many value columns, whose merged heading over the same columns was read
+  surely and differs only in the number, no other page saying otherwise, and no title or page
+  header of the report naming another quarter or period end. Else from the report itself, the
+  run of pages that hold primary statements one after another: the quarter named in the titles
+  and page headers above the figures (with its year, or among a report title's words), and
+  the last day of a period given there (31/03, 30/06, 30/09, 31/12). Both must be there,
+  surely read, and agree on one quarter; one clue repeated on many pages is one clue. Not when
+  the financial year is not the calendar year, a column of the statement names another quarter
+  or "quý trước", a page has more than two columns under unread quarters, or the columns'
+  latest year is not one the titles give. A year is never worked out this way. A file's name
+  is not read. A quarter worked out passes the same test of its place as any other, so it does
+  not let a page's header in.
+- **`merged_how` says how each merged heading was got:** "read" (read where it stands, at
+  first or on the second reading), "filing" (worked out as above: not a reading of that spot),
+  "unread" (it has "[?]") or "" (none). "read" also covers a merged heading kept although
+  unsure because all its words are heading words (a roman quarter, "Lũy kế" and the like).
+  On the 862 filings the second reading took 25 lines in 23 filings and all 25 stood; each of
+  the 44 columns that showed "Quý [?]" got the number printed there, and none shows it now.
+  With the number of each of 226 surely read quarter lines hidden, working it out from the
+  filing gave none wrong; on these filings no quarter in the output comes from that step.
+- **What still gets through:** a group line that was not read at all leaves the columns
+  with their own lines only. A group line printed well off the middle of its two columns is
+  not taken as theirs, and can stay with one of them. Two columns' headings read as one
+  line can give one column both, or the other's, and a merged heading's words can land in
+  the column's own level. A title's period line over a column's figures is that column's.
+  A merged heading read twice is given twice.
+  A table's drawn top is not found where no vertical rules are drawn between the columns, or
+  where they are not seen: pale also in the heading rows, under a printed shade, or in a
+  heading cell so dark that it reads as ink. It can also be missed where the borders can be
+  seen on the picture, on a shaded page or one scanned at a very large size. Such a page is read by the text rules alone, where a page header, an
+  address or a title line can stay in a column's own heading. There, a unit line with its label
+  printed in the label column and lower than the headings takes them as outside; no such case
+  was found on sets H to O. A unit word printed alone above the table, with no label, can stay
+  at the start of a heading. A line left over from a table above can join a column's own
+  heading on a notes page. "Lũy kế" or another word printed just above the table's top
+  border is outside the table and lost.
+  Two columns with no word or date that tells which is earlier share a dated
+  line. A signature or a name close above two columns can be taken as their group. A date
+  printed wrongly by the filer is passed on as printed.
 - **Pages left out** because their heading and codes disagree, or because an untitled
   page's codes start again, are listed, not read. An untitled page that cannot be told to
   be any statement is left out without being listed.
@@ -514,7 +654,12 @@ with 13 empty and 0 wrong; statements found 89 of 90; headings naming the right 
 of 89. All four refused filings are read: HVN and NVL give 10 of 10 figures, SAB 8 and GVR
 none, since its pages are scanned under 90 pixels an inch and the output's notes say so.
 Of the other 26 filings, the output of one (REE) changed, with the same ten figures. Column
-headings remain weak.
+headings were still weak in v0.4.1.
+
+With v0.5.0's headings, 87 of the 89 statements found name the right period, by the
+benchmark's own rule applied to the merged and own heading together; the other two, both
+VHM's, are left empty. This is not a benchmark score either: the heading rules were written
+with these answers known, and new filings have not been measured.
 
 ## Limits
 

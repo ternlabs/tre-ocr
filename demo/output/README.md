@@ -51,11 +51,8 @@ Compared with every figure the pages print:
 
 - **Figures:** 66 of 66 right; none wrong, empty or missing. The codes and both statements'
   rows are all there.
-- **Column headings are wrong.** None of the four printed headings ("Số cuối kỳ",
-  "Số đầu năm", "Quý 3/2025", "Quý 3/2024") was read. In their place the first column has
-  nothing on the balance sheet and the statement's title on the income statement, and the
-  second column has the unit line. The output therefore does not say which period a column
-  is.
+- **Column headings:** all four are right ("Số cuối kỳ", "Số đầu năm", "Quý 3/2025",
+  "Quý 3/2024"). The pages have no merged heading, so `merged_headings` is empty.
 - **One label and its note:** on the income statement's code 02, the note reference ran into
   the label as `VI.[?]`, and the note is empty (printed: VI.2).
 - The statements' titles are given in lower case without tone marks.

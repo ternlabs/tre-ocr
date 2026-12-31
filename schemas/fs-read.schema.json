@@ -1,12 +1,12 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "urn:schema:fs-read:1",
+ "$id": "urn:schema:fs-read:2",
  "title": "One financial statement PDF read for a caller with no person (tools/read.py)",
- "description": "Version 1. A change that breaks a caller bumps the number in $id. measured: false with no statements is a refusal, a failure, or a file read as English; with statements, a file read on request (--unmeasured) despite a refusal.",
+ "description": "Version 2. A change that breaks a caller bumps the number in $id. measured: false with no statements is a refusal, a failure, or a file read as English; with statements, a file read on request (--unmeasured) despite a refusal.",
  "type": "object",
  "required": ["schema", "tool", "profile", "measured"],
  "properties": {
-  "schema": {"const": "urn:schema:fs-read:1"},
+  "schema": {"const": "urn:schema:fs-read:2"},
   "tool": {"type": "string", "description": "the tool's version"},
   "profile": {"const": "statements"},
   "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
@@ -28,14 +28,16 @@
      "pages": {"type": "array", "items": {"type": "integer", "minimum": 1}},
      "columns": {
       "type": "array",
-      "description": "per page, the figure columns' headings, left to right; a row's values follow them",
+      "description": "per page, the figure columns' headings, left to right; a row's values follow them. merged_headings and headings are of equal length, one text a column, \"\" where there is none: headings is the column's own text, merged_headings the text of a merged cell over it, given to each column the cell covers. [?] in merged_headings (\"Quý [?]\") stands for a number that was printed and not read, never a guess. \"Quý 1V\" is given as \"Quý IV\", and \"Quý /\", a misread letter I, as \"Quý I\". merged_how, of the same length, says how each merged heading was got: \"read\", read where it stands (at first or on a second reading of its crop); \"filing\", a number of it was not read there and is worked out from the rest of the filing, so it is not a reading of that spot; \"unread\", it has [?]; \"\", there is none",
       "items": {
        "type": "object",
-       "required": ["page", "headings"],
+       "required": ["page", "merged_headings", "headings", "merged_how"],
        "additionalProperties": false,
        "properties": {
         "page": {"type": "integer", "minimum": 1},
-        "headings": {"type": "array", "items": {"type": "string"}}
+        "merged_headings": {"type": "array", "items": {"type": "string"}},
+        "headings": {"type": "array", "items": {"type": "string"}},
+        "merged_how": {"type": "array", "items": {"type": "string", "enum": ["read", "filing", "unread", ""]}}
        }
       }
      },

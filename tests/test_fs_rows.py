@@ -5,8 +5,8 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from fs_rows import (sums_fail, older_numbering, owners, printed_twice, rows_of, spaced_amounts, split_amounts,
-                     split_codes, statements_of, title_of)  # noqa: E402
+from fs_rows import (dated, fill_masked, headings_of, latest, sums_fail, older_numbering, owners, printed_twice,  # noqa: E402
+                     rows_of, spaced_amounts, split_amounts, split_codes, statements_of, title_of)
 
 H = 50                       # a line's height at 300 dpi
 COLS = [1700.0, 2100.0]      # the value columns' right edges
@@ -566,6 +566,525 @@ class OlderNumbering(unittest.TestCase):
         # an unreadable label on 25: moving 24 alone would put two lines on 25
         rows = b02(("24", "8. Chi phí bán hàng"), ("25", "[?]"))
         self.assertEqual(self.codes(rows), [("24", None), ("25", None)])
+
+
+
+def joined(levels):
+    """Each column's merged and own heading as one text."""
+    return [" ".join(filter(None, (merged, own))) for own, merged in zip(levels[0], levels[1])]
+
+
+def headings(*lines):
+    rows = [{"values": figs(1000)}]
+    return joined(headings_of(list(lines), COLS, 1000, rows))
+
+
+class Headings(unittest.TestCase):
+    def test_centred_over_the_figures(self):
+        # ends 110 px short of the column's right edge
+        self.assertEqual(headings(ln("Năm nay", 1490, 1590, 900), ln("Năm trước", 1890, 1990, 900)),
+                         ["Năm nay", "Năm trước"])
+
+    def test_a_wide_line_that_stops_short_is_not_a_column_s(self):
+        self.assertEqual(headings(ln("Tập đoàn Ví Dụ Một Hai", 1300, 1630, 900)), ["", ""])
+
+    def test_circular_title_period_and_form_are_left_out(self):
+        for text in ["Ban hành theo Thông tư số 1/2000/TT-", "ngày 2 tháng 3 năm 2001 cua B Tài chính",
+                     "(Theo Thông tur só 1)", "BẢNG CÂN ĐỐI KẾ TOÁN (tiếp theo)",
+                     "Cho năm tài chính kết thúc ngày 31 tháng 12 năm 2001", "Mẫu số B 01 - DN"]:
+            with self.subTest(text):
+                self.assertEqual(headings(ln(text, 1100, 1700, 800), ln("Số cuối năm", 1500, 1700, 900))[0],
+                                 "Số cuối năm")
+
+    def test_heading_printed_once_over_both_columns_stays(self):
+        for text in ["Tại ngày 31 tháng 12 năm", "Cho năm tài chính kết thúc ngày"]:
+            with self.subTest(text):
+                self.assertEqual(headings(ln(text, 1500, 2100, 850), ln("2001", 1600, 1700, 900))[0],
+                                 f"{text} 2001")
+
+    def test_misread_unsure_line_empties_its_column(self):
+        bad = {**ln("Năm rìBy", 1500, 1700, 900), "sure": False}
+        fine = {**ln("Số đầu năm", 1900, 2100, 900), "sure": False}
+        self.assertEqual(headings(ln("Quý 1", 1500, 1700, 800), bad, fine), ["", "Số đầu năm"])
+
+    def test_misread_unit_line_is_left_out_alone(self):
+        for text in ["Đơn vị fính: Đổng", "VNLD"]:
+            with self.subTest(text):
+                unit = {**ln(text, 1500, 1700, 850), "sure": False}
+                self.assertEqual(headings(unit, ln("31/12/2001", 1500, 1700, 900))[0], "31/12/2001")
+
+    def test_without_drawn_lines_what_is_over_the_unit_line_is_left_out(self):
+        unit = ln("Đơn vị tính: VND", 1750, 2100, 850)
+        got = headings(ln("Ví Dụ", 1500, 1700, 800), unit, ln("Năm nay", 1500, 1700, 900),
+                       ln("Năm trước", 1900, 2100, 900))
+        self.assertEqual(got, ["Năm nay", "Năm trước"])
+
+    def test_letterhead_is_left_out(self):
+        for text in ["Công ty Cổ phần Ví Dụ", "Đơn vị: CÔNG TY CÓ PHẦN VÍ DỤ", "Địa chi: số 1 phố Ví Dụ"]:
+            with self.subTest(text):
+                name = {**ln(text, 1400, 1700, 800), "sure": False}
+                self.assertEqual(headings(name, ln("Năm 2001", 1500, 1700, 900))[0], "Năm 2001")
+
+    def test_company_alone_can_head_a_column(self):
+        self.assertEqual(headings(ln("Công ty mẹ", 1500, 1700, 900))[0], "Công ty mẹ")
+
+    def test_figure_of_the_first_row_is_no_heading(self):
+        for text in ["1.234.567.890", "(12,345)"]:
+            with self.subTest(text):
+                self.assertEqual(headings(ln("Năm 2001", 1500, 1700, 850), ln(text, 1500, 1700, 960))[0],
+                                 "Năm 2001")
+
+    def test_column_number_is_no_heading(self):
+        for text in ["4", "(4)"]:
+            with self.subTest(text):
+                self.assertEqual(headings(ln("Số cuối quý", 1500, 1700, 900), ln(text, 1590, 1610, 960))[0],
+                                 "Số cuối quý")
+
+    def test_report_period_and_alternate_spelling_are_heading_words(self):
+        for text in ["Kỳ báo cáo", "Số cuối kì", "đến hết quý"]:
+            with self.subTest(text):
+                self.assertEqual(headings({**ln(text, 1500, 1700, 900), "sure": False})[0], text)
+
+    def test_unread_figure_is_no_heading(self):
+        figure = {**ln("[?]", 1450, 1700, 900), "sure": False}
+        self.assertEqual(headings(ln("Năm 2001", 1500, 1700, 850), figure)[0], "Năm 2001")
+
+
+def column_page(*heads, sure=True):
+    return {"x": COLS, "headings": list(heads), "sure": [sure] * len(heads),
+            "merged_headings": [""] * len(heads), "merged_sure": [True] * len(heads)}
+
+
+class TwoColumnHeading(unittest.TestCase):
+    OWN = ln("Năm nay", 1500, 1600, 920), ln("Năm trước", 1900, 2000, 920)
+    # columns of one period, where a dated line taken for theirs would show on both
+    PAIR = ln("Quý II", 1500, 1600, 920), ln("Lũy kế", 1900, 2000, 920)
+
+    def both(self, *above, own=None):
+        return headings(*above, *(own or self.OWN))
+
+    def test_goes_to_both_columns_before_their_own(self):
+        self.assertEqual(self.both(ln("Quý 2", 1720, 1780, 860)), ["Quý 2 Năm nay", "Quý 2 Năm trước"])
+
+    def test_wrapped_with_a_short_second_line(self):
+        got = self.both(ln("Lũy kế từ đầu năm đến cuối quý", 1550, 1950, 815), ln("này", 1725, 1775, 865))
+        group = "Lũy kế từ đầu năm đến cuối quý này"
+        self.assertEqual(got, [f"{group} Năm nay", f"{group} Năm trước"])
+
+    def test_a_year_over_a_quarter_and_the_year_to_date(self):
+        own = ln("Quý II", 1500, 1600, 920), ln("Lũy kế", 1900, 2000, 920)
+        self.assertEqual(self.both(ln("Năm 2001", 1700, 1800, 860), own=own), ["Năm 2001 Quý II", "Năm 2001 Lũy kế"])
+
+    def test_centred_over_the_figures_or_over_the_own_headings(self):
+        own = ln("Năm nay", 1400, 1500, 920), ln("Năm trước", 1800, 1900, 920)
+        for x0 in (1620, 1760):
+            with self.subTest(x0):
+                self.assertEqual(self.both(ln("Quý 2", x0, x0 + 60, 860), own=own),
+                                 ["Quý 2 Năm nay", "Quý 2 Năm trước"])
+        self.assertEqual(self.both(ln("Quý 2", 1890, 1950, 860), own=own)[0], "Năm nay")
+
+    def test_misread_group_line_empties_both(self):
+        for text in ["Ouy 2", "[?]/[?]"]:
+            with self.subTest(text):
+                got = self.both({**ln(text, 1720, 1780, 860), "sure": False})
+                self.assertEqual(got, ["Năm nay", "Năm trước"] if text == "Ouy 2" else ["[?]/[?] Năm nay", "Năm trước"])
+
+    def test_columns_with_whole_headings_of_their_own_are_left(self):
+        own = (ln("Từ 01/01/2001", 1500, 1650, 870), ln("đến 31/03/2001", 1500, 1650, 920),
+               ln("Từ 01/01/2000", 1900, 2050, 870), ln("đến 31/03/2000", 1900, 2050, 920))
+        self.assertEqual(headings(*own), ["Từ 01/01/2001 đến 31/03/2001", "Từ 01/01/2000 đến 31/03/2000"])
+
+    def test_a_line_with_another_beside_it_is_one_column_s(self):
+        got = self.both(ln("30/9/2001 (Trình", 1560, 1900, 870), ln("31/12/2000", 1910, 2090, 870), own=self.PAIR)
+        self.assertEqual(got, ["30/9/2001 (Trình Quý II", "31/12/2000 Lũy kế"])
+
+    def test_two_headings_read_as_one_line(self):
+        got = self.both(ln("Từ 01/01/2001 đến Từ 01/01/2000 đến", 1500, 2050, 860), own=self.PAIR)
+        self.assertEqual(got[1], "Lũy kế")
+
+    def test_lines_that_name_no_group(self):
+        for name, above in {"unit": ln("Đơn vị tính: VND", 1650, 1900, 860),
+                            "unit misread": ln("Đơn vị fính: Đổng", 1650, 1900, 860),
+                            "title's period, high up": ln("Quý 2 năm 2001", 1650, 1900, 700),
+                            "title's period, off the middle": ln("Quý 2 năm 2001", 1400, 1500, 860),
+                            "wider than both columns": ln("Quý 2 năm 2001 của Ví Dụ", 1300, 2200, 860)}.items():
+            with self.subTest(name):
+                self.assertNotIn(above["text"], self.both(above, own=self.PAIR)[1])
+
+    def test_no_own_heading_over_the_figures(self):
+        # a note column's "minh" and a unit under one column are no heading of its own
+        for text, x0, x1 in [("minh", 1300, 1400), ("VND", 1500, 1600)]:
+            with self.subTest(text):
+                got = self.both(ln("1/1/2001", 1720, 1780, 860),
+                                own=(ln(text, x0, x1, 920), ln("31/12/2001", 1900, 2000, 920)))
+                self.assertNotIn("1/1/2001", got[1])
+
+    def test_own_heading_is_over_the_figures(self):
+        # reaches the first column's edge but stands beyond it
+        got = self.both(ln("1/1/2001", 1800, 1860, 860),
+                        own=(ln("Ví Dụ", 1690, 1790, 920), ln("31/12/2001", 1900, 2000, 920)))
+        self.assertNotIn("1/1/2001", got[1])
+
+    def test_a_second_line_is_close_above_the_first(self):
+        got = self.both(ln("Ví Dụ", 1725, 1775, 735), ln("Quý 2", 1720, 1780, 860))
+        self.assertEqual(got[0], "Quý 2 Năm nay")
+
+    def test_does_not_cross_another_pair(self):
+        cols = [1700.0, 2100.0, 2500.0]
+        rows = [{"values": [ln("1.000", x - 250, x, 1000) for x in cols]}]
+        lines = [ln("Quý 2", 1720, 1780, 860), ln("Lũy kế", 2120, 2180, 830),
+                 *(ln("Năm nay", x - 200, x - 100, 920) for x in cols)]
+        self.assertEqual(joined(headings_of(lines, cols, 1000, rows)),
+                         ["Quý 2 Năm nay", "Quý 2 Năm nay", "Năm nay"])
+
+
+class OwnOverMerged(unittest.TestCase):
+    def test_a_line_above_the_merged_heading_is_not_the_column_s(self):
+        got = headings(ln("Ví Dụ", 1500, 1600, 760), ln("Quý 2", 1720, 1780, 860),
+                       ln("Năm nay", 1500, 1600, 920), ln("Năm trước", 1900, 2000, 920))
+        self.assertEqual(got, ["Quý 2 Năm nay", "Quý 2 Năm trước"])
+
+
+class SharedDate(unittest.TestCase):
+    def over(self, left, right, *shared):
+        """Shared lines, top one first, over two columns with these headings of their own."""
+        lines = [ln(t, 1700, 1800, 870 - 50 * (len(shared) - 1 - i)) for i, t in enumerate(shared)]
+        return headings(*lines, ln(left, 1500, 1600, 920), ln(right, 1900, 2000, 920))
+
+    def assert_current_only(self, left, right, *shared):
+        head = " ".join(shared)
+        self.assertEqual(self.over(left, right, *shared), [f"{head} {left}", right])
+
+    def assert_both(self, left, right, *shared):
+        head = " ".join(shared)
+        self.assertEqual(self.over(left, right, *shared), [f"{head} {left}", f"{head} {right}"])
+
+    def test_a_dated_line_is_not_the_earlier_period_s(self):
+        for left, right in [("Năm nay", "Năm trước"), ("Kỳ này", "Kỳ trước"), ("Số cuối kỳ", "Số đầu kỳ"),
+                            ("Cuối năm", "Đầu năm"), ("Quý III 2001", "Quý III 2000"),
+                            ("31/12/2001", "01/01/2001"),
+                            ("ngày 30 tháng 6 năm 2001", "ngày 1 tháng 1 năm 2001")]:
+            with self.subTest(right):
+                self.assert_current_only(left, right, "Quý 1 năm 2001")
+
+    def test_the_earlier_column_can_be_the_first(self):
+        for left, right in [("Năm trước", "Năm nay"), ("Năm 2000", "Năm 2001")]:
+            with self.subTest(left):
+                self.assertEqual(self.over(left, right, "Quý 1 năm 2001"), [left, f"Quý 1 năm 2001 {right}"])
+
+    def test_a_date_without_the_century_or_unread_counts(self):
+        for text in ["31/3/01", "Quý 1 năm [?]", "[?]/[?]", "[?]"]:
+            with self.subTest(text):
+                got = headings({**ln(text, 1700, 1800, 870), "sure": not text.startswith("[")},
+                               ln("Năm nay", 1500, 1600, 920), ln("Năm trước", 1900, 2000, 920))
+                self.assertEqual(got[1], "Năm trước")
+
+    def test_an_unread_year_of_the_other_column(self):
+        self.assert_current_only("Lũy kế 2001", "Lũy kế [?]", "Quý 1 năm 2001")
+
+    def test_a_wrapped_line_goes_as_one(self):
+        self.assert_current_only("Năm nay", "Năm trước", "Cho kỳ kế toán", "kết thúc ngày", "31/03/2001")
+        self.assert_current_only("NĂM NAY", "NĂM TRƯỚC", "LŨY KẾ ĐẾN", "NGÀY 31/03/2001")
+
+    def test_a_line_of_its_own_under_a_dated_one_stays(self):
+        self.assertEqual(self.over("Năm nay", "Năm trước", "Quý 1 năm 2001", "Lũy kế"),
+                         ["Quý 1 năm 2001 Lũy kế Năm nay", "Lũy kế Năm trước"])
+
+    def test_stays_shared_without_a_year(self):
+        for text in ["Quý 2", "Lũy kế từ đầu năm"]:
+            with self.subTest(text):
+                self.assert_both("Năm nay", "Năm trước", text)
+
+    def test_stays_shared_over_columns_of_one_period(self):
+        for left, right in [("Quý II", "Lũy kế"), ("Số quý này", "Số lũy kế"),
+                            ("Số quý này Năm nay", "Số lũy kế Năm nay"),
+                            ("Số quý này Năm trước", "Số lũy kế Năm trước"),
+                            ("Quý 4", "Lũy kế từ đầu năm"), ("Quý 2", "6 tháng đầu năm")]:
+            with self.subTest(right):
+                self.assert_both(left, right, "Năm 2001")
+
+    def test_a_title_with_an_unread_year_over_dated_columns(self):
+        self.assertEqual(self.over("Quý III 2001", "Quý III 2000", "Quý III năm [?]"),
+                         ["Quý III 2001", "Quý III 2000"])
+
+    def test_a_number_waited_for_keeps_its_mark(self):
+        mark = {**ln("[?]", 1580, 1620, 960), "sure": False}
+        for text in ["Quý II năm", "Quý 2 năm", "ngày 31 tháng 3 năm", "Quý"]:
+            with self.subTest(text):
+                self.assertEqual(headings(ln(text, 1500, 1700, 900), mark)[0], f"{text} [?]")
+
+    def test_a_mark_under_the_year_that_followed(self):
+        mark = {**ln("[?]", 1580, 1620, 960), "sure": False}
+        got = headings(ln("Quý IV Năm", 1500, 1700, 850), ln("2001", 1550, 1650, 900), mark)
+        self.assertEqual(got[0], "Quý IV Năm 2001")
+
+    def test_the_end_of_a_wrapped_line_alone(self):
+        self.assertEqual(headings(ln("này năm trước", 1500, 1700, 900))[0], "")
+
+
+    def test_the_earlier_period_in_other_words(self):
+        for left, right in [("Đầu năm nay", "Đầu năm trước"), ("Số cuối kì", "Số đầu kì"),
+                            ("Kỳ này", "Cùng kỳ"), ("Kỳ này", "Cùng kì"), ("Số liệu", "Số so sánh"),
+                            ("This year", "Last year")]:
+            with self.subTest(right):
+                self.assert_current_only(left, right, "Quý 1 năm 2001")
+
+    def test_words_that_name_no_earlier_period(self):
+        for left, right in [("Quý II", "Lũy kế đầu năm"), ("Trước kiểm toán", "Sau kiểm toán"),
+                            ("Trước khi soát xét", "Sau khi soát xét")]:
+            with self.subTest(left):
+                self.assert_both(left, right, "Năm 2001")
+
+    def test_short_and_dotted_dates_are_compared(self):
+        for left, right in [("31/03/26", "31/12/25"), ("31.03.2026", "31.12.2025"),
+                            ("31.03.26", "31.12.25")]:
+            with self.subTest(right):
+                self.assert_current_only(left, right, "Quý 1 năm 2026")
+
+    def test_short_quarters_and_unread_days_are_dated(self):
+        for text in ["Quý 1/26", "Q1/26", "Quý III/26", "31.03.26", "ngày 31/03/[?]"]:
+            with self.subTest(text):
+                self.assert_current_only("Năm nay", "Năm trước", text)
+
+    def test_numbers_that_are_no_date(self):
+        for text in ["1.234.567", "12.11.23.400", "3.2.25.1", "4.1.12.25", "Thông tư 200/TT-BTC", "B 01a-DN", "V.12.25"]:
+            with self.subTest(text):
+                self.assertFalse(dated(text))
+                self.assertIsNone(latest(text))
+        self.assertEqual(latest("31.12.25"), (2025, 12, 31))
+
+
+class RunningHeader(unittest.TestCase):
+    """A page's header at its right edge lands on the last column."""
+    def page(self, *lines):
+        return headings(*lines)
+
+    def left(self, text, y=900):
+        return ln(text, 1500, 1600, y)
+
+    def right(self, text, y=900):
+        return ln(text, 1900, 2000, y)
+
+    def test_off_the_last_column(self):
+        for text in ["Quý 1/2001", "31/03/2001", "Quý 1 năm [?]"]:
+            with self.subTest(text):
+                self.assertEqual(self.page(self.right(text, 700), self.left("Số cuối kỳ"), self.right("Số đầu năm")),
+                                 ["Số cuối kỳ", "Số đầu năm"])
+
+    def test_off_a_column_of_an_earlier_period_that_is_not_last(self):
+        for own in ["Năm trước", "Số đầu năm"]:
+            with self.subTest(own):
+                self.assertEqual(self.page(self.left("Quý 1/2001", 700), self.left(own), self.right("Số cuối kỳ")),
+                                 [own, "Số cuối kỳ"])
+
+    def test_off_a_column_whose_own_heading_names_an_earlier_year(self):
+        for own in ["Quý 1/2000", "Từ 01/01/2000 đến 31/03/2000"]:
+            with self.subTest(own):
+                self.assertEqual(self.page(self.left("Quý 1/2001", 700), self.left(own), self.right("Số cuối kỳ")),
+                                 [own, "Số cuối kỳ"])
+
+    def test_stays_over_an_own_heading_of_the_same_or_a_later_year(self):
+        for own in ["Từ 01/01/2001", "Năm 2002"]:
+            with self.subTest(own):
+                self.assertEqual(self.page(self.left("Quý 1/2001", 700), self.left(own), self.right("Số cuối kỳ")),
+                                 [f"Quý 1/2001 {own}", "Số cuối kỳ"])
+
+    def test_stays_on_a_current_column_that_is_not_last(self):
+        self.assertEqual(self.page(self.left("Quý 1/2001", 700), self.left("Năm nay"), self.right("Năm trước")),
+                         ["Quý 1/2001 Năm nay", "Năm trước"])
+
+    def test_the_own_date_under_the_header_stays(self):
+        got = self.page(self.right("Quý III/2001", 700), self.left("Năm nay", 900), self.right("Năm trước", 860),
+                        self.right("Quý III/2000", 910))
+        self.assertEqual(got[1], "Năm trước Quý III/2000")
+
+    def test_a_date_that_reaches_down_to_the_others_stays(self):
+        for lines in [(self.left("31/03/2001"), self.right("01/01/2001")),
+                      (self.left("Năm nay", 850), self.right("Quý III/2001", 850)),
+                      (self.left("Năm nay"), self.right("31/12/2000", 850), self.right("Số dư", 900))]:
+            with self.subTest(lines[1]["text"]):
+                self.assertTrue(self.page(*lines)[1].startswith(lines[1]["text"]))
+
+    def test_a_line_that_says_it_is_earlier_stays(self):
+        for text in ["Năm trước (2000)", "Đầu năm 01/01/2001"]:
+            with self.subTest(text):
+                self.assertEqual(self.page(self.right(text, 700), self.left("Năm nay"))[1], text)
+
+    def test_a_high_line_with_no_date_stays(self):
+        self.assertEqual(self.page(self.right("Lũy kế", 700), self.left("Năm nay"), self.right("Năm trước")),
+                         ["Năm nay", "Lũy kế Năm trước"])
+
+    def test_a_unit_line_of_another_column_does_not_count(self):
+        got = self.page(self.left("Đơn vị tính: VND", 600), self.right("Quý 1/2001", 700),
+                        self.left("Số cuối kỳ"), self.right("Số đầu năm"))
+        self.assertEqual(got[1], "Số đầu năm")
+
+    def test_alone_on_the_last_column(self):
+        self.assertEqual(self.page(self.right("Quý 1/2001", 700)), ["", ""])
+        # over the unit line: outside the table, and the unit line heads nothing
+        self.assertEqual(self.page(self.right("Quý 1/2001", 700), self.right("Đơn vị tính: VND", 850)), ["", ""])
+
+    def test_alone_but_a_heading(self):
+        # "VND" between the columns, on neither, printed right under it
+        unit = ln("VND", 1760, 1820, 750)
+        for name, lines in [("a unit under it", [ln("Quý 1/2001", 1750, 2100, 700), unit]),
+                            ("just above the figures", [self.right("Quý 1/2001", 950)]),
+                            ("says it is earlier", [self.right("Năm trước 2000", 700)]),
+                            ("from the start", [self.right("Đầu năm 2001", 700)]),
+                            ("two lines", [self.right("Lũy kế", 700), self.right("Năm 2001", 800)])]:
+            with self.subTest(name):
+                self.assertEqual(self.page(*lines)[1], " ".join(x["text"] for x in lines if x is not unit))
+        self.assertEqual(self.page(self.left("Quý 1/2001", 700)), ["Quý 1/2001", ""])
+
+    def test_alone_over_the_only_column(self):
+        got = joined(headings_of([ln("Quý 1/2001", 1500, 1700, 700)], COLS[:1], 1000, [{"values": figs(1000)[:1]}]))
+        self.assertEqual(got, ["Quý 1/2001"])
+
+
+class HeaderStack(unittest.TestCase):
+    """Lines stacked under a line naming the report are the page's header."""
+    NAME = ln("Báo cáo tài chính hợp nhất", 1500, 2040, 600)
+    START = ln("Cho kỳ báo cáo", 1700, 2040, 645)
+    END = ln("kết thúc ngày 31/03/2001", 1500, 2040, 690)
+    OWN = ln("Kỳ này", 1500, 1600, 850), ln("Kỳ trước", 1900, 2000, 850)
+
+    def test_a_period_wrapped_under_the_name_heads_nothing(self):
+        self.assertEqual(headings(self.NAME, self.START, self.END, *self.OWN), ["Kỳ này", "Kỳ trước"])
+
+    def test_a_clear_space_ends_the_header(self):
+        over = ln("Lũy kế", 1500, 2000, 780)
+        self.assertEqual(headings(self.NAME, over, *self.OWN), ["Lũy kế Kỳ này", "Lũy kế Kỳ trước"])
+
+    def test_a_line_beside_the_name_is_not_stacked_under_it(self):
+        lines = [ln("Báo cáo tài chính", 200, 900, 600), ln("Lũy kế", 1500, 2000, 645),
+                 ln("Kỳ này", 1500, 1600, 750), ln("Kỳ trước", 1900, 2000, 750)]
+        self.assertEqual(headings(*lines), ["Lũy kế Kỳ này", "Lũy kế Kỳ trước"])
+
+    def test_a_stack_that_reaches_the_figures_is_the_heading(self):
+        lines = [ln("BÁO CÁO TÀI CHÍNH", 1500, 2040, 880), ln("Kỳ này", 1500, 1600, 925),
+                 ln("Kỳ trước", 1900, 2000, 925)]
+        self.assertEqual(headings(*lines), ["Kỳ này", "Kỳ trước"])
+
+    def test_under_a_unit_line_the_stack_is_not_looked_for(self):
+        unit = ln("Đơn vị tính: VND", 1750, 2040, 645)
+        under = ln("Lũy kế", 1500, 2000, 690)
+        own = ln("Kỳ này", 1500, 1600, 790), ln("Kỳ trước", 1900, 2000, 790)
+        self.assertEqual(headings(self.NAME, unit, under, *own), ["Lũy kế Kỳ này", "Lũy kế Kỳ trước"])
+
+
+class SameHeading(unittest.TestCase):
+    def filled(self, *heads):
+        c = column_page(*heads)
+        fill_masked([c])
+        return c["headings"]
+
+    def test_both_left_empty(self):
+        for heads in [("Số cuối kỳ", "Số cuối kỳ"), ("Số cuối kỳ VND", "Số cuối kỳ"),
+                      ("Đơn vị tính: VN Năm trước", "Năm trước")]:
+            with self.subTest(heads):
+                self.assertEqual(self.filled(*heads), ["", ""])
+
+    def test_different_ones_stay(self):
+        self.assertEqual(self.filled("Năm nay VND", "Năm trước VND"), ["Năm nay VND", "Năm trước VND"])
+
+    def test_two_units_alone(self):
+        self.assertEqual(self.filled("VND", "VND"), ["", ""])
+
+    def test_masked_years_are_filled_first(self):
+        columns = [column_page("Năm [?]", "Năm [?]"), column_page("Năm 2001", "Năm 2000")]
+        columns[0]["sure"] = [False, False]
+        fill_masked(columns)
+        self.assertEqual(columns[0]["headings"], ["Năm 2001", "Năm 2000"])
+
+
+def two_levels(merged, own):
+    return {"x": COLS, "headings": list(own), "sure": [True] * len(own),
+            "merged_headings": list(merged), "merged_sure": [True] * len(own)}
+
+
+class TwoLevelsAlike(unittest.TestCase):
+    def filled(self, merged, own):
+        c = two_levels(merged, own)
+        fill_masked([c])
+        return c["merged_headings"], c["headings"]
+
+    def test_told_apart_by_the_merged_heading(self):
+        both = ["Quý 2", "Lũy kế"], ["Năm trước", "Năm trước"]
+        self.assertEqual(self.filled(*both), both)
+
+    def test_alike_at_both_levels_are_emptied_at_both(self):
+        for merged in (["Quý 2", "Quý 2"], ["", ""]):
+            with self.subTest(merged):
+                self.assertEqual(self.filled(merged, ["Năm trước", "Năm trước VND"]), (["", ""], ["", ""]))
+
+    def test_merged_headings_alone_that_cannot_tell_apart(self):
+        self.assertEqual(self.filled(["Quý 2", "Quý 2"], ["", ""]), (["", ""], ["", ""]))
+
+    def test_a_masked_number_is_filled_from_its_own_level(self):
+        first = two_levels(["Năm [?]", "Năm [?]"], ["Năm nay", "Năm trước"])
+        first["merged_sure"] = [False, False]
+        other = two_levels(["Năm 2001", "Năm 2001"], ["Năm nay", "Năm trước"])
+        fill_masked([first, other])
+        self.assertEqual(first["merged_headings"], ["Năm 2001", "Năm 2001"])
+        # the same words as a column's own heading do not fill a merged one
+        first = two_levels(["Năm [?]", "Năm [?]"], ["Năm nay", "Năm trước"])
+        first["merged_sure"] = [False, False]
+        fill_masked([first, two_levels(["", ""], ["Năm 2001", "Năm 2000"])])
+        self.assertEqual(first["merged_headings"], ["", ""])
+
+
+class StrayMarks(unittest.TestCase):
+    def test_a_narrow_mark_is_a_column_s_number(self):
+        for text in ["[?]", "[?].", "[[?]]"]:
+            with self.subTest(text):
+                mark = {**ln(text, 1590, 1630, 960), "sure": False}
+                self.assertEqual(headings(ln("Số cuối quý", 1500, 1700, 900), mark)[0], "Số cuối quý")
+
+    def test_a_masked_year_stays_to_be_seen(self):
+        for name, head, width in [("wide", "Số cuối", 120), ("narrow, under a lone word", "Năm", 40)]:
+            with self.subTest(name):
+                mark = {**ln("[?]", 1580, 1580 + width, 960), "sure": False}
+                self.assertEqual(headings(ln(head, 1500, 1700, 900), mark)[0], f"{head} [?]")
+
+    def test_months_from_are_no_circular(self):
+        for text in ["Lũy kế 6 tháng từ đầu năm", "Số lũy kế đến tháng tư"]:
+            with self.subTest(text):
+                self.assertEqual(headings(ln(text, 1500, 1700, 900))[0], text)
+
+    def test_form_number_with_a_masked_digit(self):
+        for text in ["Mu sô B [?]a - DN/HN", "Mu B [?]a-DN"]:
+            with self.subTest(text):
+                form = {**ln(text, 1400, 1700, 800), "sure": False}
+                self.assertEqual(headings(form, ln("31/12/2001", 1500, 1700, 900))[0], "31/12/2001")
+
+    def test_up_to_is_a_heading_word(self):
+        text = "Lũy kế từ đầu năm tới cuối quý"
+        self.assertEqual(headings({**ln(text, 1500, 1700, 900), "sure": False})[0], text)
+
+
+class MaskedYear(unittest.TestCase):
+    def filled(self, *others):
+        columns = [{**column_page("Năm [?] VND", "Số đầu năm"), "sure": [False, True]}, *others]
+        fill_masked(columns)
+        return columns[0]["headings"][0]
+
+    def test_taken_from_a_page_that_read_it(self):
+        self.assertEqual(self.filled(column_page("Năm 2001 VND", "Số đầu năm")), "Năm 2001 VND")
+
+    def test_left_empty(self):
+        for name, others in {"no other page": [],
+                             "read unsurely": [column_page("Năm 2001 VND", "x", sure=False)],
+                             "other words": [column_page("Quý 2001 VND", "x")],
+                             "the other column": [column_page("x", "Năm 2001 VND")],
+                             "two answers": [column_page("Năm 2001 VND", "x"), column_page("Năm 2002 VND", "x")]}.items():
+            with self.subTest(name):
+                self.assertEqual(self.filled(*others), "")
+
+
+class DateIsNoCode(unittest.TestCase):
+    def test_heading_keeps_the_day_of_the_month(self):
+        pieces = split_codes([ln("31 tháng 12 năm 2001", 1400, 1700, 900)])
+        self.assertEqual(headings(*pieces)[0], "31 tháng 12 năm 2001")
 
 
 if __name__ == "__main__":

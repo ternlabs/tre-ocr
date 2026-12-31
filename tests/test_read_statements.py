@@ -35,13 +35,14 @@ def row(code, values, page=1, **kw):
 def found():
     return [{"statement": "B01", "form": "Mẫu số B 01 - DN", "form_2026": False,
              "title": "BẢNG CÂN ĐỐI KẾ TOÁN", "unit": "VND", "pages": [2],
-             "columns": [{"page": 2, "x": [400.0, 500.0], "tilt": 0.0, "headings": ["Số cuối kỳ", "Số đầu năm"]}],
+             "columns": [{"page": 2, "x": [400.0, 500.0], "tilt": 0.0, "headings": ["Số cuối kỳ", "Số đầu năm"],
+                          "merged_headings": ["", ""], "merged_how": ["", ""]}],
              "rows": [row("110", [cell("1.200", 1200), cell("(30)", -30)], page=2),
                       row("120", [cell("4?0", None), None], page=2, blank=[1]),
                       row("270", [cell("900", 900), cell("800", 800)], page=2, printed="280")]},
             {"statement": "B02", "form": None, "form_2026": None, "title": "KẾT QUẢ HOẠT ĐỘNG KINH DOANH",
              "unit": None, "pages": [3],
-             "columns": [{"page": 3, "x": [400.0], "tilt": 0.0, "headings": ["Quý này"]}],
+             "columns": [{"page": 3, "x": [400.0], "tilt": 0.0, "headings": ["Quý này"], "merged_headings": [""], "merged_how": [""]}],
              "rows": [row("01", [{**cell("50", None), "sure": False}], page=3)], "sums_fail": [0]}]
 
 
@@ -110,7 +111,8 @@ class Output(unittest.TestCase):
 
     def test_no_boxes_and_its_columns(self):
         b01 = self.out["statements"][0]
-        self.assertEqual(b01["columns"], [{"page": 2, "headings": ["Số cuối kỳ", "Số đầu năm"]}])
+        self.assertEqual(b01["columns"], [{"page": 2, "merged_headings": ["", ""], "headings": ["Số cuối kỳ", "Số đầu năm"],
+                                           "merged_how": ["", ""]}])
         self.assertNotIn("box", json.dumps(self.out))
         self.assertEqual(self.out["left_out"][0]["page"], 4)
 

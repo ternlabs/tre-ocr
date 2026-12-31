@@ -33,7 +33,7 @@ def statement(rows, columns, kind="B01"):
 
 
 def doc(*statements, **more):
-    return {"schema": "urn:schema:fs-read:1", "tool": "0", "profile": "statements", "measured": True,
+    return {"schema": "urn:schema:fs-read:2", "tool": "0", "profile": "statements", "measured": True,
             "statements": list(statements), **more}
 
 
@@ -54,9 +54,33 @@ class Table(unittest.TestCase):
 
     def test_uneven_columns(self):
         head, a, b = table(doc(statement([row("110", [read(1)]), row("111", [read(2), read(3)])], ONE)))
-        self.assertEqual(head[-3:], ["heading_2", "value_2", "how_2"])
+        self.assertEqual(head[-3:], ["merged_how_2", "value_2", "how_2"])
         self.assertEqual(a[-3:], ["", "", ""])
-        self.assertEqual(b[-3:], ["Số đầu năm", 3, "read"])
+        self.assertEqual(b[-4:], ["Số đầu năm", "", 3, "read"])
+
+    def test_a_merged_heading_is_before_its_column_s_own(self):
+        columns = [{"page": 1, "merged_headings": ["Quý này", ""], "headings": ["Năm nay", "Số đầu năm"]}]
+        head, *lines = table(doc(statement([row("01", [read(1), read(2)])], columns)))
+        for k, merged, own in ((1, "Quý này", "Năm nay"), (2, "", "Số đầu năm")):
+            at = head.index(f"merged_heading_{k}")
+            self.assertEqual(head[at:at + 2], [f"merged_heading_{k}", f"heading_{k}"])
+            self.assertEqual(lines[0][at:at + 2], [merged, own])
+
+    def test_how_a_merged_heading_was_got_is_after_its_column_s_own(self):
+        columns = [{"page": 1, "merged_headings": ["Quý 2", ""], "headings": ["Năm nay", "Số đầu năm"],
+                    "merged_how": ["filing", ""]}]
+        head, line = table(doc(statement([row("01", [read(1), read(2)])], columns)))
+        for k, how in ((1, "filing"), (2, "")):
+            at = head.index(f"heading_{k}")
+            self.assertEqual(head[at + 1], f"merged_how_{k}")
+            self.assertEqual(line[at + 1], how)
+
+    def test_a_file_of_schema_number_1_is_converted_without_merged_headings(self):
+        old = doc(statement([row("110", [read(1), read(2)])], ONE), schema="urn:schema:fs-read:1")
+        head, line = table(old)
+        for k, own in ((1, "Số cuối kỳ"), (2, "Số đầu năm")):
+            at = head.index(f"merged_heading_{k}")
+            self.assertEqual(line[at:at + 3], ["", own, ""])
 
     def test_headings_are_the_pages_own(self):
         columns = [{"page": 1, "headings": ["A"]}, {"page": 2, "headings": ["B"]}, {"page": 3, "headings": []}]
@@ -136,7 +160,7 @@ class Files(unittest.TestCase):
     def test_refusals(self):
         cases = {
             "disclosure": {"schema": "urn:schema:pdf-read:1", "profile": "disclosures", "measured": True},
-            "refused": {"schema": "urn:schema:fs-read:1", "profile": "statements", "measured": False,
+            "refused": {"schema": "urn:schema:fs-read:2", "profile": "statements", "measured": False,
                         "reason": "symbol not in the listing"},
             "none": doc(),
             "other": {"a": 1},

@@ -18,7 +18,7 @@ number it is not sure of is marked or left empty, so checking can start there. I
 - Pass marks fixed before each test; scores published, failed ones included
 - Code and weights under Apache-2.0, free also for commercial use
 
-> **Status:** v0.4.1. Scanned stock-exchange disclosures have passed their test. Financial
+> **Status:** v0.5.0. Scanned stock-exchange disclosures have passed their test. Financial
 > statements are **measured, not passed** (figures under the wrong statement: 2.11%, mark at
 > most 1%). On 30 large companies, v0.4.0 got 86.33% of the headline figures right, mark at
 > least 96%: **missed**. See [Limitations](#limitations).
@@ -96,7 +96,7 @@ An excerpt of the JSON, two of its rows, each joined onto one line:
 ```json
 {
  "statement": "B01", "unit": "VND",
- "columns": [{"page": 1, "headings": ["", "Đơn vị tính: VND"]}],
+ "columns": [{"page": 1, "merged_headings": ["", ""], "headings": ["Số cuối kỳ", "Số đầu năm"], "merged_how": ["", ""]}],
  "rows": [
   {"code": "110", "code_sure": true, "label": "I. Tiền và các khoản tương đương tiền", "note": "V.1", "page": 1, "values": [{"value": 48215630274, "how": "read"}, {"value": 39874105662, "how": "read"}]},
   {"code": "223", "code_sure": true, "label": "- Giá trị hao mòn lũy kế", "note": "", "page": 1, "values": [{"value": -97356204813, "how": "read"}, {"value": -81629447502, "how": "read"}]}
@@ -106,17 +106,16 @@ An excerpt of the JSON, two of its rows, each joined onto one line:
 
 The same rows in the CSV, some columns left out:
 
-| code | label | note | value_1 | how_1 | value_2 | how_2 |
-|---|---|---|---:|---|---:|---|
-| 110 | I. Tiền và các khoản tương đương tiền | V.1 | 48215630274 | read | 39874105662 | read |
-| 223 | '- Giá trị hao mòn lũy kế |  | -97356204813 | read | -81629447502 | read |
+| code | label | note | heading_1 | value_1 | how_1 | heading_2 | value_2 | how_2 |
+|---|---|---|---|---:|---|---|---:|---|
+| 110 | I. Tiền và các khoản tương đương tiền | V.1 | Số cuối kỳ | 48215630274 | read | Số đầu năm | 39874105662 | read |
+| 223 | '- Giá trị hao mòn lũy kế |  | Số cuối kỳ | -97356204813 | read | Số đầu năm | -81629447502 | read |
 
 Result of this run and its known flaws:
 
 - All 66 figures of the two pages are right.
-- **None of the four column headings was read.** `columns` holds other text in their place:
-  on the balance sheet an empty text and the unit line, on the income statement the
-  statement's title and the unit line. The output does not say which period a column is.
+- All four column headings were read: "Số cuối kỳ" and "Số đầu năm" on the balance sheet,
+  "Quý 3/2025" and "Quý 3/2024" on the income statement. These pages have no merged heading.
 - One note reference ran into its row's label.
 
 Full files: [JSON](demo/output/sample-statement.json),
@@ -191,14 +190,22 @@ python -I tools/to_csv.py results/<name>.json
   itself.
 - The columns are not named. The caller tells the reporting period from the column
   headings. Only that period's column was scored.
-- **A column heading can be missed or read from another line**, as in [the example](#output).
-  Check the headings on the page.
+- **A column heading can be missed or read from another line.**
+  Each column has two: `headings`, its own, and `merged_headings`, the text of a merged cell
+  over it. Check both on the page. `[?]` in `merged_headings` ("Quý [?]") means that a
+  number was printed there and not read; it is never a guess.
+  Two spellings are corrected: "Quý 1V" is given as "Quý IV", and "Quý /", a misread letter I,
+  as "Quý I" where nothing else can be meant.
+  `merged_how` says for each column how its merged heading was got: `read` (read where it
+  stands, at first or on a second reading of that spot), `filing` (a number of it was not
+  read there and is worked out from the rest of the filing: it is not a reading of that
+  spot), `unread` (it has `[?]`), or empty (no merged heading). In CSV it is `merged_how_N`.
 - The notes and the auditor's report are not read.
 
 CSV rules:
 
 - `to_csv.py` writes `<name>.csv` beside the JSON; `--out` picks another folder.
-- One line per row, with a heading, value and reason for each column. An empty value stays
+- One line per row, with the merged heading, own heading, value and reason for each column. An empty value stays
   empty.
 - A text that starts like a formula (`- Nguyên giá`) gets a leading apostrophe.
 - Excel drops the zero of a code such as `01` unless that column is imported as text.
@@ -275,9 +282,11 @@ python -I -m unittest discover tests
 - **Fixes made after the last test are not a new result.** Both causes found there were
   fixed (a centred title now outranks a running header, and a column whose printed sums
   mostly fail is left empty), and were checked only on test sets already looked at.
-- **Column headings can be missed or misread.** The caller tells the period from the
-  headings, so they must be checked on the page. In the benchmark, 61 of 78 statements
-  found had headings naming the right period.
+- **Column headings can be missed or misread**, at either level. The caller tells the period
+  from the headings, so they must be checked on the page. In the benchmark of v0.4.0, 61 of 78
+  statements found had headings naming the right period. On the same 30 filings v0.5.0 gets 87
+  of 89, which is not a benchmark score: its heading rules were written with these answers
+  known. They have not been measured on new filings.
 - **A number can be missed without a trace.** A line that is never detected is neither
   marked nor listed.
 - **"Sure" covers numbers, not tone marks.** Tone marks were never checked by a person on

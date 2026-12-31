@@ -14,6 +14,14 @@ empty is final.
   firms, and for capital-adequacy reports; a file that reads mostly as English is not measured,
   unless a whole Vietnamese copy is bound with the English one: then that copy is read. No
   file is refused for its language unless English was found in it.
+- **Columns:** per page, each value column's own heading (`headings`) and the text of a merged
+  cell over it (`merged_headings`), as printed inside the table; either may be empty. "[?]" in
+  `merged_headings` ("Quý [?]") is a number that was printed and not read, never a guess.
+  Not as printed or read: "Quý 1V" is given as "Quý IV", and "Quý /" as "Quý I"
+  where nothing else can be meant.
+  `merged_how` says per value column how the merged heading was got: "read" (read where it
+  stands, at first or on a second reading of its crop), "filing" (a number of it worked out from
+  the rest of the filing: not a reading of that spot), "unread" (it has "[?]") or "" (none).
 - **Company:** only when it matches the listing's name for the meta's symbol; else empty.
 - **Number, place:** as the rule found them, "rule, unchecked".
 - **Date:** checked against the meta's published day when given: a date after it (one
@@ -48,9 +56,9 @@ sys.path.insert(0, HERE)                                         # works under p
 from grow_set_b import wanted  # noqa: E402
 from sort_kinds import PROFILE, fold, kind_of  # noqa: E402
 
-VERSION = "0.4.1"                   # the tool: v0.4, statements added
+VERSION = "0.5.0"                   # the tool's
 SCHEMA = "urn:schema:pdf-read:1"    # schemas/read.schema.json's $id; its major number
-FS_SCHEMA = "urn:schema:fs-read:1"  # schemas/fs-read.schema.json's
+FS_SCHEMA = "urn:schema:fs-read:2"  # schemas/fs-read.schema.json's
 CAPITAL = re.compile(r"ty le an toan tai chinh")     # filed as a statement, a capital-adequacy report
 # Insurers (Bao Viet, PVI, Bao Minh) and a fund manager (Dragon Capital Vietnam) that
 # grow_set_h.financial cannot tell by the listed name. Kept here: that rule also decides the
@@ -155,12 +163,14 @@ def statements_out(found: list[dict], left_out: list[dict]) -> dict:
     from fs_codes import form_of
     out = []
     for s in found:
-        heads = {c["page"]: c["headings"] for c in s["columns"]}
+        heads = {c["page"]: (c["merged_headings"], c["headings"], c["merged_how"]) for c in s["columns"]}
         unchecked = set(s.get("sums_fail", ()))
         out.append({
             "statement": s["statement"], "title": s["title"], "form_printed": s["form"],
             "unit": s["unit"], "pages": s["pages"],
-            "columns": [{"page": pg, "headings": heads.get(pg, [])} for pg in s["pages"]],
+            "columns": [{"page": pg, "merged_headings": heads.get(pg, ([], [], []))[0],
+                         "headings": heads.get(pg, ([], [], []))[1],
+                         "merged_how": heads.get(pg, ([], [], []))[2]} for pg in s["pages"]],
             "rows": [{"code": r["code"], "code_sure": r["code_sure"], "label": r["label"],
                       "note": r["note"], "page": r["page"],
                       **({"printed": r["printed"]} if r.get("printed") else {}),
